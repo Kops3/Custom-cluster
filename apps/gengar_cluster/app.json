@@ -2,7 +2,7 @@
   "id": "gengar_cluster",
   "title": "Gengar | Parked Preview",
   "description": "Read-only G20 instrument cluster commissioning preview. Factory instruments required. Not for driving.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "vendor": "custom",
   "loggingId": "OAG9",
   "autostart": false,
@@ -43,7 +43,7 @@
   "settings": [
     {
       "key": "arm",
-      "label": "Parked preview (off restores BMW)",
+      "label": "Parked preview (stays on outside menu; off restores BMW)",
       "type": "bool",
       "default": false
     },
