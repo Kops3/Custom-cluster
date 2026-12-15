@@ -1,0 +1,10 @@
+EGL 1 5 renderer llvmpipe (LLVM 19.1.7, 256 bits) version OpenGL ES 3.2 Mesa 25.0.7-2
+PASS GLSL ES compile/link
+PASS charge increases visible energy
+PASS animation changes pixels
+PASS reduced motion freezes time
+PASS burst changes pixels
+PASS alpha bounded
+PASS mode tint changes pixels
+PASS transparent corners
+PASS all 7 rendered pixel checks; software GLES, not BMW hardware

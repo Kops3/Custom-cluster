@@ -1,0 +1,8 @@
+PASS RPM charge scales and clamps
+PASS four distinct mode palettes
+PASS reduced motion suppresses burst and clock motion
+PASS invalid telemetry rejects without defaults
+PASS uniform payloads match pinned client shape
+PASS no live adapter permitted
+PASS shader uses renderer clock and bounded opacity
+PASS 7 tests

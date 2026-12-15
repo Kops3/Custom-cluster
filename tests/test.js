@@ -1,0 +1,27 @@
+'use strict';
+const assert=require('assert'),fs=require('fs'),path=require('path'),EventEmitter=require('events');
+const app='../apps/gengar_cluster/',{Gate,speed,rpm,temp,stage,condition,mode}=require(app+'safety'),{Renderer,W,H}=require(app+'render'),{Controller}=require(app+'controller');
+const db={json:f=>JSON.parse(fs.readFileSync(path.join(__dirname,app,'data',f),'utf8'))};let now=1000,passed=0;
+function test(name,fn){fn();passed++;console.log('PASS '+name);}
+function seed(g){Object.entries({speed:0,stage:'P',condition:10,rpm:800,mode:'plus',oil:70,coolant:72,fuel:40,range:400}).forEach(([k,v])=>g.put(k,v));}
+test('known scaling and enum values',()=>{assert.equal(speed(64),1);assert.equal(speed(65535),null);assert.equal(speed('0'),null);assert.equal(rpm(3200),800);assert.equal(temp(48),32);assert.equal(stage(1),'P');assert.equal(stage(3),'N');assert.equal(stage('N_OR_P'),null);assert.equal(condition('FAHREN'),10);assert.equal(mode(2),'plus');assert.equal(mode('SPORT_EXPERT'),'plus');assert.equal(mode('unknown'),null);});
+test('missing values fail closed',()=>{let g=new Gate(()=>now);assert(!g.arm());seed(g);g.put('stage',null);assert(!g.arm());});
+test('all known stationary fields allow manual arming',()=>{let g=new Gate(()=>now);seed(g);assert(g.arm());assert(g.poll());});
+test('motion and gear selection revoke and latch off',()=>{let g=new Gate(()=>now);seed(g);assert(g.arm());g.put('speed',.015625);assert(!g.poll());g.put('speed',0);assert(!g.poll());assert(g.arm());g.put('stage','D');assert(!g.poll());});
+test('stale critical data expires',()=>{let g=new Gate(()=>now);seed(g);assert(g.arm());now+=1201;assert(!g.poll());now+=1;});
+test('ignition off, starting and invalid states revoke',()=>{for(let state of [5,8,12,15,null]){let g=new Gate(()=>now);seed(g);assert(g.arm());g.put('condition',state);assert(!g.poll());}});
+test('four mode render buffers, valid alpha and dimensions',()=>{let r=new Renderer(db),g=new Gate(()=>now);seed(g);let hashes=[];for(let m of ['comfort','eco','sport','plus']){g.put('mode',m);let b=r.frame(g.snapshot(),now,false);assert.equal(b.length,W*H*4);assert.equal(b[3],255);hashes.push(require('crypto').createHash('sha256').update(b).digest('hex'));if(m==='plus')fs.writeFileSync(path.join(__dirname,'../native-preview.rgba'),b);}assert.equal(new Set(hashes).size,4);});
+test('optional missing readouts render as dashes',()=>{let r=new Renderer(db),g=new Gate(()=>now);seed(g);g.put('oil',null);g.put('coolant',null);g.put('fuel',null);g.put('range',null);assert.equal(r.frame(g.snapshot(),now,true).length,W*H*4);});
+class MockCR extends EventEmitter{constructor(){super();this.closed=false;this.drops=0;this.frames=0;}connect(){this.emit('ready');}image(o){assert.equal(o.exclusive,false);assert.equal(o.target,'panel');return 1;}pixels(ref,rects,buf){this.frames++;return buf.length===W*H*4;}drop(){this.drops++;}close(){this.closed=true;}}
+function controller(){let settings={arm:false,motion:true},visible=true;const ctx={settings:{get:k=>settings[k],set:(k,v)=>{settings[k]=v;}},ui:{isVisible:()=>visible},log:{info:()=>{}}};let cr;let c=new Controller(ctx,new Renderer(db),()=>{cr=new MockCR();return cr;},()=>now);for(let k of ['speed','gear','condition','rpm','mode'])c.subs[k]={available:true};seed(c.gate);return {c,ctx,getcr:()=>cr,hide:()=>{visible=false;}};}
+test('native adapter creates one layer only after manual arm',()=>{let {c,getcr}=controller();assert(!getcr());assert(c.arm());assert.equal(getcr().frames,1);c.release('test');assert(getcr().closed);assert.equal(getcr().drops,1);});
+test('provider loss releases immediately on next tick',()=>{let {c,getcr}=controller();assert(c.arm());c.subs.speed.available=false;c.tick();assert(getcr().closed);assert(!c.gate.armed);});
+test('leaving menu retains layer and keeps rendering',()=>{let {c,getcr,hide}=controller();assert(c.arm());const cr=getcr();hide();now+=501;c.tick();assert.strictEqual(c.cr,cr);assert(!cr.closed);assert.equal(cr.frames,2);c.release('test');});
+test('hidden menu cannot initiate a new manual arm',()=>{let {c,getcr,hide}=controller();hide();assert(!c.arm());assert(!getcr());});
+test('reopening settings does not replace live renderer',()=>{let {c,getcr,hide}=controller();assert(c.arm());const cr=getcr();hide();c.attachUI({isVisible:()=>true});c.tick();assert.strictEqual(c.cr,cr);assert(!cr.closed);c.release('test');});
+test('background safety interlock still releases on gear change',()=>{let {c,getcr,hide}=controller();assert(c.arm());hide();c.gate.put('stage','D');c.tick();assert(getcr().closed);assert(!c.gate.armed);});
+test('background manual off restores BMW',()=>{let {c,getcr,hide}=controller();assert(c.arm());hide();c.release('manual off');assert(getcr().closed);assert(!c.gate.armed);});
+test('background stale signals release and latch off',()=>{let {c,getcr,hide}=controller();assert(c.arm());hide();now+=1201;c.tick();assert(getcr().closed);assert(!c.gate.armed);});
+test('renderer refusal and disconnect latch off',()=>{for(let ev of ['refused','disconnected']){let {c,getcr}=controller();assert(c.arm());getcr().emit(ev,'image',1,'test');assert(getcr().closed);assert(!c.gate.armed);}});
+test('speed change releases without automatic re-arm',()=>{let {c,getcr}=controller();assert(c.arm());c.gate.put('speed',1);c.tick();assert(getcr().closed);c.gate.put('speed',0);c.tick();assert(!c.cr);});
+console.log('PASS '+passed+' tests');

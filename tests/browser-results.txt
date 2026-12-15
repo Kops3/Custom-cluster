@@ -1,0 +1,11 @@
+PASS all four drive modes
+PASS shifts and both moves
+PASS instrument pages
+PASS critical warning priority
+PASS demo seek, pause and state restore
+PASS failsafe preview
+PASS profile export
+PASS profile import
+PASS invalid profile rejection
+NOT TESTED cross-session persistence: container navigation blocked
+PASS no browser page errors

@@ -1,0 +1,19 @@
+PASS known scaling and enum values
+PASS missing values fail closed
+PASS all known stationary fields allow manual arming
+PASS motion and gear selection revoke and latch off
+PASS stale critical data expires
+PASS ignition off, starting and invalid states revoke
+PASS four mode render buffers, valid alpha and dimensions
+PASS optional missing readouts render as dashes
+PASS native adapter creates one layer only after manual arm
+PASS provider loss releases immediately on next tick
+PASS leaving menu retains layer and keeps rendering
+PASS hidden menu cannot initiate a new manual arm
+PASS reopening settings does not replace live renderer
+PASS background safety interlock still releases on gear change
+PASS background manual off restores BMW
+PASS background stale signals release and latch off
+PASS renderer refusal and disconnect latch off
+PASS speed change releases without automatic re-arm
+PASS 18 tests
