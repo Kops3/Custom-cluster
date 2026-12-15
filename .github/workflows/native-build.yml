@@ -1,0 +1,27 @@
+name: Gengar native package candidate
+on:
+  push:
+    branches: ['native-build/1.0.1']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '8.16.2'
+      - name: Build and test SDK-free OAP candidate
+        run: python3 tools/native_build.py --node8 "$(command -v node)" --out native-build-output
+      - name: Upload commissioning candidate (not a deployment)
+        uses: actions/upload-artifact@v4
+        with:
+          name: gengar-native-1.0.1-candidate
+          path: native-build-output/
+          if-no-files-found: error
+          retention-days: 30
