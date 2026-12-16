@@ -1,0 +1,22 @@
+name: Prepare Gengar private release
+on:
+  push:
+    branches: ['distribution/1.0.1']
+    paths: ['.github/workflows/prepare-release.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  prepare:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Retrieve exact tested artifact and stage draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh run download 49474853882 --repo "$GITHUB_REPOSITORY" --name gengar-native-1.0.1-candidate --dir candidate
+          cd candidate
+          printf '%s  %s\n' '4edf97c95f0746397e3164b49d0cd92a07bcd04dc19ed8b9e5756128a854c903' 'gengar_cluster@1.0.1.tgz' | sha256sum -c -
+          gh release create gengar_cluster@1.0.1 --repo "$GITHUB_REPOSITORY" --target 75eb0c457e9f41084567a27486787075b0cc3078 --draft --title 'Gengar 1.0.1 — parked commissioning candidate' --notes 'Bench-tested SDK-free ID7 package. Draft intentionally: not cleared for installation or activation. Requires target SDK verification, qualified display safety review and rollback confirmation. No driving use. No renderer or firmware upgrade.' gengar_cluster@1.0.1.tgz SHA256SUMS.txt BUILD-STATUS.txt
