@@ -1,0 +1,38 @@
+name: Build and publish stationary center-screen gallery
+on:
+  push:
+    branches: ['release-preparation/1.0.9']
+    paths: ['.github/workflows/gallery-release.yml','apps/gengar_gallery/**','tools/build_gallery.py','tools/gallery_art.js','tests/gallery_test.js']
+permissions:
+  contents: write
+jobs:
+  gallery:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '8.16.2'
+      - name: Checkout pinned kit
+        run: |
+          git init -q "$RUNNER_TEMP/mgu-kit"
+          git -C "$RUNNER_TEMP/mgu-kit" fetch --depth=1 https://github.com/bimmer-lab/apps.git bfecc14c23053159a461fe39f8977fa9686d66bf
+          git -C "$RUNNER_TEMP/mgu-kit" checkout --detach FETCH_HEAD
+      - name: Build and bench test gallery
+        run: python3 tools/build_gallery.py "$RUNNER_TEMP/mgu-kit"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gengar-gallery-1.0.9
+          path: gallery-output/
+          if-no-files-found: error
+      - name: Publish separate private gallery after tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cd gallery-output
+          sha256sum -c SHA256SUMS.txt
+          gh release create gengar_gallery@1.0.9 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Gengar 1.0.9 — stationary center-screen theme gallery' --notes 'Separate manual RHMI gallery, not the instrument cluster. Four static theme cards. No custom telemetry subscriptions, cluster renderer client, background service or autostart. Use parked only; actual artwork layout and SDK provisioning still require hardware confirmation. The full instrument cluster is not released.' gengar_gallery@1.0.9.tgz SHA256SUMS.txt
