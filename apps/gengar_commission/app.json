@@ -1,0 +1,70 @@
+{
+  "id": "gengar_commission",
+  "title": "Gengar | Read-only Check",
+  "description": "Center-screen telemetry commissioning only. No cluster renderer, no vehicle writes.",
+  "version": "1.0.2",
+  "vendor": "custom",
+  "loggingId": "OAG8",
+  "autostart": false,
+  "signals": {
+    "de.bmw.infotainment.vehicle.Vehicle2": {
+      "statusCarSpeed2": "rs"
+    },
+    "de.bmw.infrastructure.VehicleInformation": {
+      "statusGearboxDrive": "s"
+    },
+    "de.bmw.infrastructure.VehicleCondition": {
+      "VehicleCondition": "s"
+    },
+    "de.bmw.infotainment.vehicle.CDS": {
+      "statusEngineSpeed2": "rs"
+    },
+    "de.bmw.infotainment.drivingexcitement.FES": {
+      "statusFESVehicleDynamicSwitchHMI": "rs"
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "list",
+      "title": "Gengar | Read-only Check",
+      "items": [
+        [
+          "text",
+          "STATUS",
+          "Read-only / parked check"
+        ],
+        [
+          "twocol",
+          "SPEED",
+          "Speed (mph)"
+        ],
+        [
+          "twocol",
+          "GEAR",
+          "Selector"
+        ],
+        [
+          "twocol",
+          "STATE",
+          "Vehicle state"
+        ],
+        [
+          "twocol",
+          "RPM",
+          "Engine RPM"
+        ],
+        [
+          "twocol",
+          "MODE",
+          "Drive mode (raw)"
+        ],
+        [
+          "text",
+          "NOTE",
+          "No instrument cluster changes"
+        ]
+      ]
+    }
+  ]
+}
