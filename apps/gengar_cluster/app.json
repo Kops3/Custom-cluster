@@ -1,8 +1,8 @@
 {
   "id": "gengar_cluster",
   "title": "Gengar | Bench Only",
-  "description": "Bench-only transparent composition experiment. Physical rendering locked off; not for installation.",
-  "version": "1.0.7",
+  "description": "Bench-only animation and rendering performance experiment. Physical rendering locked off; not for installation.",
+  "version": "1.0.8",
   "vendor": "custom",
   "loggingId": "OAG9",
   "autostart": false,

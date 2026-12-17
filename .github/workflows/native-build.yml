@@ -1,7 +1,7 @@
-name: Gengar transparent composition bench
+name: Gengar animation optimization bench
 on:
   push:
-    branches: ['native-composition/1.0.7']
+    branches: ['native-animation/1.0.8']
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,6 +13,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '8.16.2'
@@ -21,7 +22,17 @@ jobs:
       - name: Upload bench-only build (physical renderer locked)
         uses: actions/upload-artifact@v4
         with:
-          name: gengar-native-1.0.7-bench-only
+          name: gengar-native-1.0.8-bench-only
           path: native-build-output/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload standalone offline preview (no install package)
+        uses: actions/upload-artifact@v4
+        with:
+          name: gengar-offline-animation-1.0.8
+          path: |
+            native-build-output/gengar-offline-preview.html
+            native-build-output/preview-*.png
+            native-build-output/render-benchmark.json
           if-no-files-found: error
           retention-days: 30
