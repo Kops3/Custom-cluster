@@ -2,7 +2,7 @@
   "id": "gengar_commission",
   "title": "Gengar | Read-only Check",
   "description": "Center-screen read-only telemetry with freshness and provider diagnostics. No cluster renderer or custom vehicle writes.",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "vendor": "custom",
   "loggingId": "OAG8",
   "autostart": false,
@@ -11,7 +11,8 @@
       "statusCarSpeed2": "rs"
     },
     "de.bmw.infrastructure.VehicleInformation": {
-      "statusGearboxDrive": "s"
+      "statusGearboxDrive": "s",
+      "DataPowerTrain2": "s"
     },
     "de.bmw.infrastructure.VehicleCondition": {
       "VehicleCondition": "s"
@@ -42,7 +43,12 @@
         [
           "twocol",
           "GEAR",
-          "Selector"
+          "Selector A"
+        ],
+        [
+          "twocol",
+          "GEAR2",
+          "Selector B"
         ],
         [
           "twocol",

@@ -16,6 +16,13 @@ assert.equal(detail({value:'P',at:0},{available:true},5001),'Stale');
 assert.equal(detail({value:null,at:0},{available:true},1),'Invalid sample');
 assert.equal(detail(null,{available:false,error:true},0),'Provider error');
 assert.equal(detail(null,{available:false},0),'Unavailable');
+assert.equal(decode('GEAR2',{statusGearSelectionDrive:3}),'P');
+assert.equal(decode('GEAR2',{statusGearSelectionDrive:'P'}),'P');
+assert.equal(decode('GEAR2',{statusGearSelectionDrive:4}),'N/P ambiguous');
+assert.equal(decode('GEAR2',{statusGearSelectionDrive:'NP'}),'N/P ambiguous');
+assert.equal(decode('GEAR2',{statusGearSelectionDrive:'_3'}),'D3');
+assert.equal(decode('GEAR2',{statusGearSelectionDrive:0}),null);
+assert.equal(detail({value:'P',at:0},{available:true},5001,'GEAR2'),'Stale: P');
 const original=Module._load;
 Module._load=function(req) {
   if (/cluster_render_client|cluster-render|\/diag$|\/readonly-diag$/.test(req)) throw Error('Forbidden module: '+req);
@@ -31,11 +38,12 @@ async function test(){
   await until(()=>hu.ui.isVisible('MAIN'),'main screen');
   hu.feed('de.bmw.infotainment.vehicle.Vehicle2','statusCarSpeed2',{speedVehicleCentreOfGravity:0});
   hu.feed('de.bmw.infrastructure.VehicleInformation','statusGearboxDrive',{statusActualStageDrive:1});
+  hu.feed('de.bmw.infrastructure.VehicleInformation','DataPowerTrain2',{statusGearSelectionDrive:3});
   hu.feed('de.bmw.infrastructure.VehicleCondition','VehicleCondition',{statusConditionVehicle:10});
   hu.feed('de.bmw.infotainment.vehicle.CDS','statusEngineSpeed2',{actualValueRPMEngineCrankshaft:2800});
   hu.feed('de.bmw.infotainment.drivingexcitement.FES','statusFESVehicleDynamicSwitchHMI',{actualValueModeDrivingExperience:4});
-  await until(()=>shown.RPM==='700'&&shown.GEAR==='P'&&shown.SPEED==='0.0','live rows');
+  await until(()=>shown.RPM==='700'&&shown.GEAR==='P'&&shown.GEAR2==='P'&&shown.SPEED==='0.0','live rows');
   assert.equal(shown.MODE,'4');assert.equal(shown.STATE,'10');
-  console.log('PASS: upstream head-unit stub + center screen + five telemetry rows; no cluster client');
+  console.log('PASS: upstream head-unit stub + center screen + six telemetry rows; no cluster client');
 }
 test().then(()=>process.exit(0),e=>{console.error(e.stack);process.exit(1);});
