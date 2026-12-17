@@ -23,6 +23,18 @@ assert.equal(decode('GEAR2',{statusGearSelectionDrive:'NP'}),'N/P ambiguous');
 assert.equal(decode('GEAR2',{statusGearSelectionDrive:'_3'}),'D3');
 assert.equal(decode('GEAR2',{statusGearSelectionDrive:0}),null);
 assert.equal(detail({value:'P',at:0},{available:true},5001,'GEAR2'),'Stale: P');
+const {makeRefresh}=require(path.join(js,'refresh'));
+assert.equal(detail({value:'0.0',at:0},{available:true},5001,'SPEED'),'Stale: 0.0');
+async function checkRefresh(){
+  let calls=0, got=0, visible=true, t=0;
+  const sub={available:true,proxy:{getValue:(f,ms)=>{assert.equal(f,'speed');assert.equal(ms,3000);calls++;return Promise.resolve({speedVehicleCentreOfGravity:0});}}};
+  const ctx={ui:{isVisible:()=>visible},signals:{loadConfig:()=>({fields:{speed:{getter:true}}})}};
+  const refresh=makeRefresh(ctx,[['SPEED','','i','speed'],['GEAR2','','i','gear']],{SPEED:sub,GEAR2:sub},{},()=>{got++;},()=>t);
+  refresh();refresh();await new Promise(r=>setImmediate(r));assert.equal(calls,1);assert.equal(got,1);
+  t=2500;visible=false;refresh();assert.equal(calls,1);
+  visible=true;refresh();await new Promise(r=>setImmediate(r));assert.equal(calls,2);assert.equal(got,2);
+  t=5000;ctx.signals.loadConfig=()=>({fields:{speed:{}}});refresh();assert.equal(calls,2);
+}
 const original=Module._load;
 Module._load=function(req) {
   if (/cluster_render_client|cluster-render|\/diag$|\/readonly-diag$/.test(req)) throw Error('Forbidden module: '+req);
@@ -34,6 +46,7 @@ hu.ui.text=async (name,value)=>{shown[name]=value;};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,label){for(let i=0;i<100;i++){if(fn())return;await wait(50);}throw Error('Timeout: '+label);}
 async function test(){
+  await checkRefresh();
   hu.start();
   await until(()=>hu.ui.isVisible('MAIN'),'main screen');
   hu.feed('de.bmw.infotainment.vehicle.Vehicle2','statusCarSpeed2',{speedVehicleCentreOfGravity:0});

@@ -25,7 +25,7 @@ jobs:
         run: python3 tools/build_commission.py "$RUNNER_TEMP/mgu-kit"
       - uses: actions/upload-artifact@v4
         with:
-          name: gengar-readonly-commission-1.0.4
+          name: gengar-readonly-commission-1.0.5
           path: commission-output/
           if-no-files-found: error
       - name: Publish private repository release after tests
@@ -35,4 +35,4 @@ jobs:
           set -eu
           cd commission-output
           sha256sum -c SHA256SUMS.txt
-          gh release create gengar_commission@1.0.4 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Gengar 1.0.4 — center-screen read-only check' --notes 'Parked-only commissioning diagnostic for ID7; adds independent selector A/B diagnostics; never infers Park from ambiguous or stale gear data. No cluster-render connection, no custom instrument overlay, no auto-start and no custom vehicle writes. SDK provisioning and live signals still require hardware verification. The full Gengar cluster remains unpublished. Stop and remove this app if the factory display or head unit behaves unexpectedly.' gengar_commission@1.0.4.tgz SHA256SUMS.txt
+          gh release create gengar_commission@1.0.5 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Gengar 1.0.5 — center-screen read-only check' --notes 'Parked-only commissioning diagnostic for ID7; adds bounded visible-screen read-only speed and mode getter refresh; never infers Park from ambiguous or stale gear data. No cluster-render connection, no custom instrument overlay, no auto-start and no custom vehicle writes. SDK provisioning and live signals still require hardware verification. The full Gengar cluster remains unpublished. Stop and remove this app if the factory display or head unit behaves unexpectedly.' gengar_commission@1.0.5.tgz SHA256SUMS.txt

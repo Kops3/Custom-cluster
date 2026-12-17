@@ -40,7 +40,7 @@ function detail(v, sub, now, key) {
   if (!sub.available) return 'Unavailable';
   if (!v) return 'No sample';
   if (v.value === null) return 'Invalid sample';
-  if (now < v.at || now-v.at > 5000) return (key==='GEAR'||key==='GEAR2') ? 'Stale: '+v.value : 'Stale';
+  if (now < v.at || now-v.at > 5000) return key==='STATE' ? 'Stale' : 'Stale: '+v.value;
   return 'Fresh';
 }
 module.exports={decode,rows,detail};
