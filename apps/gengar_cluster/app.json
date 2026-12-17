@@ -1,8 +1,8 @@
 {
   "id": "gengar_cluster",
-  "title": "Gengar | Parked Preview",
-  "description": "Read-only G20 instrument cluster commissioning preview. Factory instruments required. Not for driving.",
-  "version": "1.0.1",
+  "title": "Gengar | Bench Only",
+  "description": "Development build. Physical instrument rendering locked off. Not for installation or driving.",
+  "version": "1.0.6",
   "vendor": "custom",
   "loggingId": "OAG9",
   "autostart": false,
@@ -15,7 +15,8 @@
       "statusCarSpeed2": "rs"
     },
     "de.bmw.infrastructure.VehicleInformation": {
-      "statusGearboxDrive": "s"
+      "statusGearboxDrive": "s",
+      "DataPowerTrain2": "s"
     },
     "de.bmw.infrastructure.VehicleCondition": {
       "VehicleCondition": "s"
@@ -36,14 +37,14 @@
     {
       "name": "MAIN",
       "kind": "menu",
-      "title": "Gengar | PARKED ONLY",
+      "title": "Gengar | BENCH ONLY",
       "settings": true
     }
   ],
   "settings": [
     {
       "key": "arm",
-      "label": "Parked preview (stays on outside menu; off restores BMW)",
+      "label": "Bench preview (locked off on vehicle)",
       "type": "bool",
       "default": false
     },
@@ -51,7 +52,7 @@
       "key": "motion",
       "label": "Gentle character motion",
       "type": "bool",
-      "default": true
+      "default": false
     }
   ],
   "config": {

@@ -40,7 +40,7 @@ const server = net.createServer(s => {
             reply(s, {ev:'hello',backend:'test',targets:'panel'});
           } else if (m.op === 'layer') {
             assert.equal(m.kind, 'image'); assert.equal(m.target, 'panel');
-            assert(!m.exclusive); assert.equal(m.iw, 640); assert.equal(m.ih, 240);
+            assert(!m.exclusive); assert(!m.contend); assert(!m.guide_hold); assert.equal(m.yield,1); assert.equal(m.iw, 640); assert.equal(m.ih, 240);
             assert(m.x >= 0 && m.y >= 0 && m.x + m.w <= 1920 && m.y + m.h <= 720);
             ref = m.ref; layers++;
           } else if (m.op === 'drop') { assert.equal(m.ref, ref); ref = 0; }
@@ -61,6 +61,7 @@ async function main() {
   // Route only the test client to the temporary socket; package bytes are unchanged.
   const load = Module._load;
   Module._load = function (req) {
+    if (req === './bench_permission') return ()=>true;
     if (req === './cluster_render_client') return {ClusterRender: class extends real {
       constructor(id) { super(id, sockPath); }
     }};
@@ -73,7 +74,7 @@ async function main() {
   let gear = 'P', speed = 0;
   function feed() {
     hu.feed(IF.speed,'statusCarSpeed2',{speedVehicleCentreOfGravity:speed});
-    hu.feed(IF.gear,'statusGearboxDrive',{statusActualStageDrive:gear});
+    hu.feed(IF.gear,'DataPowerTrain2',{statusGearSelectionDrive:gear==='P'?3:5});
     hu.feed(IF.condition,'VehicleCondition',{statusConditionVehicle:10});
     hu.feed(IF.rpm,'statusEngineSpeed2',{actualValueRPMEngineCrankshaft:3200});
     hu.feed(IF.mode,'statusFESVehicleDynamicSwitchHMI',{actualValueModeDrivingExperience:4});

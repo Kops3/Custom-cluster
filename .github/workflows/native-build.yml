@@ -1,7 +1,7 @@
-name: Gengar native package candidate
+name: Gengar native integration bench
 on:
   push:
-    branches: ['native-build/1.0.1']
+    branches: ['native-integration/1.0.6']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,10 +18,10 @@ jobs:
           node-version: '8.16.2'
       - name: Build and test SDK-free OAP candidate
         run: python3 tools/native_build.py --node8 "$(command -v node)" --out native-build-output
-      - name: Upload commissioning candidate (not a deployment)
+      - name: Upload bench-only build (physical renderer locked)
         uses: actions/upload-artifact@v4
         with:
-          name: gengar-native-1.0.1-candidate
+          name: gengar-native-1.0.6-bench-only
           path: native-build-output/
           if-no-files-found: error
           retention-days: 30
