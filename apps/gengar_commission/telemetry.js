@@ -23,4 +23,13 @@ function rows(cache, subs, now) {
   });
   return out;
 }
-module.exports={decode,rows};
+function detail(v, sub, now) {
+  if (!sub) return 'No subscription';
+  if (sub.error) return 'Provider error';
+  if (!sub.available) return 'Unavailable';
+  if (!v) return 'No sample';
+  if (v.value === null) return 'Invalid sample';
+  if (now < v.at || now-v.at > 5000) return 'Stale';
+  return 'Fresh';
+}
+module.exports={decode,rows,detail};

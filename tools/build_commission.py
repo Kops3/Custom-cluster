@@ -28,7 +28,7 @@ stage=kit/"dist"/app
 package=stage/"source"
 p=package/"package.json"
 data=json.loads(p.read_text())
-assert data["name"]==app and data["version"]=="1.0.2" and not data.get("mguAppStartType")
+assert data["name"]==app and data["version"]=="1.0.3" and not data.get("mguAppStartType")
 data["mguHmi"]=["ID7"]
 p.write_text(json.dumps(data,indent=2)+"\n")
 # The kit runtime is copied whole by the upstream build. App-specific entry imports only mgu and telemetry.
@@ -38,7 +38,7 @@ shutil.copy2(kit/"LICENSE",package/"javascript/BIMMER-LAB-LICENSE.txt")
 shutil.copy2(kit/"kit/LICENSE",package/"javascript/MGU-KIT-LICENSE.txt")
 subprocess.run(["node",str(root/"tests/commission_bench.js"),str(stage),str(kit/"kit/tools/hu-stub.js")],check=True)
 out=root/"commission-output";out.mkdir(exist_ok=True)
-f=out/(app+"@1.0.2.tgz")
+f=out/(app+"@1.0.3.tgz")
 with tarfile.open(f,"w:gz") as t:t.add(package,arcname="package")
 with tarfile.open(f,"r:gz") as t:
     assert json.load(t.extractfile("package/package.json"))["mguHmi"]==["ID7"]

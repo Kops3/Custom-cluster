@@ -3,7 +3,7 @@ const assert=require('assert'),fs=require('fs'),os=require('os'),path=require('p
 const stage=path.resolve(process.argv[2]), stub=path.resolve(process.argv[3]);
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'gengar-check-'));
 const js=path.join(stage,'source/javascript');
-const {decode,rows}=require(path.join(js,'telemetry'));
+const {decode,rows,detail}=require(path.join(js,'telemetry'));
 assert.equal(decode('SPEED',{speedVehicleCentreOfGravity:0}),'0.0');
 assert.equal(decode('RPM',{actualValueRPMEngineCrankshaft:2800}),'700');
 assert.equal(decode('GEAR',{statusActualStageDrive:1}),'P');
@@ -11,6 +11,11 @@ assert.equal(decode('GEAR',{statusActualStageDrive:0}),null);
 assert.equal(decode('RPM',{actualValueRPMEngineCrankshaft:65535}),null);
 assert.equal(rows({RPM:{value:'700',at:0}},{RPM:{available:true}},5001).RPM,'--');
 assert.equal(rows({RPM:{value:'700',at:1}},{RPM:{available:false}},2).RPM,'--');
+assert.equal(detail(null,{available:true},0),'No sample');
+assert.equal(detail({value:'P',at:0},{available:true},5001),'Stale');
+assert.equal(detail({value:null,at:0},{available:true},1),'Invalid sample');
+assert.equal(detail(null,{available:false,error:true},0),'Provider error');
+assert.equal(detail(null,{available:false},0),'Unavailable');
 const original=Module._load;
 Module._load=function(req) {
   if (/cluster_render_client|cluster-render|\/diag$|\/readonly-diag$/.test(req)) throw Error('Forbidden module: '+req);
