@@ -2,7 +2,7 @@
   "id": "gengar_gallery",
   "title": "Gengar | Theme Gallery",
   "description": "Manual stationary center-screen artwork gallery. No cluster overlay, live telemetry, automatic animation or vehicle commands.",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "vendor": "custom",
   "loggingId": "OAG7",
   "autostart": false,
@@ -10,26 +10,41 @@
   "screens": [
     {
       "name": "MAIN",
-      "kind": "canvas",
-      "title": "Gengar | PARKED GALLERY",
-      "buttons": [
+      "kind": "list",
+      "title": "Gengar | SELECT THEME",
+      "items": [
         [
+          "text",
+          "INTRO",
+          "Parked gallery - select a theme"
+        ],
+        [
+          "button",
           "COMFORT",
           "Comfort"
         ],
         [
+          "button",
           "ECO",
           "Eco Pro"
         ],
         [
+          "button",
           "SPORT",
           "Sport"
         ],
         [
+          "button",
           "PLUS",
           "Sport Plus"
         ]
       ]
+    },
+    {
+      "name": "ART",
+      "kind": "canvas",
+      "title": "Gengar | PARKED ARTWORK",
+      "graphic": "ART_GFX"
     }
   ]
 }
