@@ -13,7 +13,7 @@ async function main(){
  await hu.ui.close('MAIN');const n=hashes.length;hu.ui.comp('COMFORT').emit('action',{});await wait(150);assert.equal(hashes.length,n);
  await hu.ui.open('MAIN');await until(()=>hashes.length===n+1);assert.equal(hashes[n],hashes[n-1]);
  assert.equal(Object.keys(hu.subs||{}).length,0);
- assert.deepEqual(hu.spec.signals,{});
+ assert.deepEqual(hu.spec.signals||{},{});
  console.log('PASS: native RHMI gallery, four distinct packed PNGs, no background image updates or custom signal subscriptions');
 }
 main().then(()=>process.exit(0),e=>{console.error(e.stack);process.exit(1);});
