@@ -1,7 +1,7 @@
-name: Gengar animation optimization bench
+name: Gengar release preparation bench
 on:
   push:
-    branches: ['native-animation/1.0.8']
+    branches: ['release-preparation/1.0.9']
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,26 +13,36 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '8.16.2'
       - name: Build and test SDK-free OAP candidate
         run: python3 tools/native_build.py --node8 "$(command -v node)" --out native-build-output
+      - name: Validate browser shader and software fallback
+        run: |
+          set -eu
+          browser="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          "$browser" --headless --no-sandbox --disable-dev-shm-usage --use-angle=swiftshader --enable-unsafe-swiftshader --virtual-time-budget=3000 --dump-dom "file://$PWD/native-build-output/gengar-gpu-preview.html" > /tmp/gengar-gpu.html
+          grep -q 'data-result="pass"' /tmp/gengar-gpu.html
+          "$browser" --headless --no-sandbox --disable-dev-shm-usage --virtual-time-budget=1000 --dump-dom "file://$PWD/native-build-output/gengar-gpu-preview.html#cpu" > /tmp/gengar-cpu.html
+          grep -q 'data-result="fallback"' /tmp/gengar-cpu.html
+          echo 'PASS browser WebGL shader pixel bounds and software image fallback'
       - name: Upload bench-only build (physical renderer locked)
         uses: actions/upload-artifact@v4
         with:
-          name: gengar-native-1.0.8-bench-only
+          name: gengar-native-1.0.9-bench-only
           path: native-build-output/
           if-no-files-found: error
           retention-days: 30
       - name: Upload standalone offline preview (no install package)
         uses: actions/upload-artifact@v4
         with:
-          name: gengar-offline-animation-1.0.8
+          name: gengar-offline-animation-1.0.9
           path: |
             native-build-output/gengar-offline-preview.html
             native-build-output/preview-*.png
             native-build-output/render-benchmark.json
+            native-build-output/gengar-gpu-preview.html
           if-no-files-found: error
           retention-days: 30

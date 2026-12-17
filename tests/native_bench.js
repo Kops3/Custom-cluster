@@ -19,9 +19,10 @@ function reply(s, o) {
   const b = Buffer.from(JSON.stringify(o)), m = Buffer.alloc(b.length + 5);
   m.writeUInt32LE(b.length + 1, 0); m[4] = 0x4a; b.copy(m, 5); s.write(m);
 }
-let frames = 0, layers = 0, connections = 0, closes = 0, failure = null;
+let frames = 0, layers = 0, connections = 0, closes = 0, failure = null, partial = 0, whole = 0;
+const {validate}=require(path.join(js,'composition'));
 const server = net.createServer(s => {
-  connections++; let buf = Buffer.alloc(0), ref = 0;
+  connections++; let buf = Buffer.alloc(0), ref = 0, image = null;
   s.on('error', () => {});
   s.on('close', () => { closes++; });
   s.on('data', d => {
@@ -42,13 +43,25 @@ const server = net.createServer(s => {
             assert.equal(m.kind, 'image'); assert.equal(m.target, 'panel');
             assert(!m.exclusive); assert(!m.contend); assert(!m.guide_hold); assert.equal(m.yield,1); assert.equal(m.iw, 640); assert.equal(m.ih, 240);
             assert(m.x >= 0 && m.y >= 0 && m.x + m.w <= 1920 && m.y + m.h <= 720);
-            ref = m.ref; layers++;
+            ref = m.ref; layers++; image=null;
           } else if (m.op === 'drop') { assert.equal(m.ref, ref); ref = 0; }
           else throw Error('Unexpected operation: ' + m.op);
         } else if (kind === 0x46) {
           assert(ref); assert.equal(b.readUInt32LE(0), ref);
-          assert.equal(b.readUInt16LE(12), 0);
-          assert.equal(b.length, 14 + 640 * 240 * 4);
+          const nrect=b.readUInt16LE(12);
+          if(nrect===0){
+            assert.equal(b.length,14+640*240*4);image=Buffer.from(b.slice(14));whole++;
+          }else{
+            assert(image);assert(nrect>=1&&nrect<=32);
+            let off=14+8*nrect;
+            for(let k=0;k<nrect;k++){
+              const p=14+k*8,x=b.readUInt16LE(p),y=b.readUInt16LE(p+2),w=b.readUInt16LE(p+4),h=b.readUInt16LE(p+6);
+              assert(x===224&&y===16&&w===192&&h===104);
+              for(let row=0;row<h;row++){assert(off+w*4<=b.length);b.copy(image,((y+row)*640+x)*4,off,off+w*4);off+=w*4;}
+            }
+            assert.equal(off,b.length);partial++;
+          }
+          assert(validate(image));
           frames++;
           reply(s, {ev:'layer',ref:ref,state:'shown'});
         } else throw Error('Unexpected frame type');
@@ -93,14 +106,14 @@ async function main() {
     assert(!hu.ui.isVisible('MAIN'));
     await until(() => frames > before || failure, 'background frame');
     if (failure) throw failure;
-    assert.equal(connections,1); assert.equal(closes,0);
+    assert.equal(connections,1); assert.equal(closes,0); assert(whole>=1&&partial>=1);
     gear = 'D'; feed();
     await until(() => closes === 1, 'gear-change disconnect');
     assert.equal(hu.settings.get('arm'),false);
     gear = 'P'; feed(); await wait(600);
     assert.equal(connections,1);
     assert(!failure);
-    console.log('PASS: upstream stub + pinned client + packaged art: manual arm, wire frame, hidden-menu refresh, gear release, no automatic re-arm');
+    console.log('PASS: upstream stub + pinned client + packaged art: manual arm, full and partial wire frames, reconstructed guard pixels, hidden-menu refresh, gear release, no automatic re-arm');
   } finally { clearInterval(timer); }
 }
 main().then(() => process.exit(0), e => { console.error(e.stack || e); process.exit(1); });
