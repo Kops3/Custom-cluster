@@ -2,6 +2,7 @@
 // Parked-only commissioning controller. No vehicle setters, diagnostic requests, SSH or autostart.
 const {Gate,speed,rpm,temp,stage,selection,condition,mode,numeric}=require('./safety');
 const {W,H}=require('./render');
+const {validate}=require('./composition');
 const {makeRefresh}=require('./refresh');
 const monotonic=()=>{const t=process.hrtime();return t[0]*1000+t[1]/1000000;};
 const IF={speed:'de.bmw.infotainment.vehicle.Vehicle2',gear:'de.bmw.infrastructure.VehicleInformation',condition:'de.bmw.infrastructure.VehicleCondition',rpm:'de.bmw.infotainment.vehicle.CDS',mode:'de.bmw.infotainment.drivingexcitement.FES',fuel:'de.bmw.infotainment.KombiIF'};
@@ -32,7 +33,7 @@ class Controller {
  visible(){try{return this.ui&&typeof this.ui.isVisible==='function'&&this.ui.isVisible('MAIN')===true;}catch(e){return false;}}
  arm(){if(this.cr||this.gate.armed)return false;if(!this.benchPermit()) {this.release('physical renderer locked; bench only');return false;}if(this.closed||!this.available()||!this.visible()||!this.gate.arm()){this.release(this.gate.reason||'required providers or screen unavailable');return false;}try{
   const cr=this.makeClient();this.cr=cr;this.shown=false;
-  cr.on('ready',()=>{try{if(this.cr!==cr)return;if(!this.gate.poll()||!this.available())return this.release('interlock lost before renderer ready');if(this.ref)return;this.ref=cr.image({target:'panel',klass:'overlay',x:480,y:180,w:960,h:360,iw:W,ih:H,z:0,exclusive:false,contend:false,guide_hold:false,yield:true,visible:true});if(!this.ref)throw Error('image rejected');this.send();}catch(e){this.release(e.message);}});
+  cr.on('ready',()=>{try{if(this.cr!==cr)return;if(!this.gate.poll()||!this.available())return this.release('interlock lost before renderer ready');if(this.ref)return;this.ref=cr.image({target:'panel',klass:'overlay',x:480,y:180,w:960,h:360,iw:W,ih:H,z:0,exclusive:false,contend:false,guide_hold:false,yield:true,sampling:'nearest',visible:true});if(!this.ref)throw Error('image rejected');this.send();}catch(e){this.release(e.message);}});
   cr.on('disconnected',()=>{if(this.cr===cr)this.release('renderer disconnected');});
   cr.on('refused',(op,ref,why)=>{if(this.cr===cr)this.release('renderer refused '+op+': '+why);});
   cr.on('quarantine',why=>{if(this.cr===cr)this.release('renderer quarantine: '+why);});
@@ -40,7 +41,7 @@ class Controller {
   cr.on('target',(name,state,holder,why,guideDisabled,disabled)=>{if(this.cr!==cr||name!=='panel')return;if(disabled||guideDisabled||['parked','waiting','unavailable'].indexOf(state)!==-1||(this.shown&&state!=='shown')||['idle','acquiring','loading','loaded','shown'].indexOf(state)===-1)this.release('renderer target '+state+': '+why);});
   this.armedAt=this.clock();cr.connect();this.log('parked commissioning armed');return true;
  }catch(e){this.release(e.message);return false;}}
- send(){if(!this.cr||!this.ref)return;const b=this.renderer.frame(this.gate.snapshot(),this.clock(),this.ctx.settings.get('motion')===true);if(!this.cr.pixels(this.ref,null,b))throw Error('frame rejected');this.lastFrame=this.clock();}
+ send(){if(!this.cr||!this.ref)return;const b=this.renderer.frame(this.gate.snapshot(),this.clock(),this.ctx.settings.get('motion')===true);if(!validate(b))throw Error('composition boundary violation');if(!this.cr.pixels(this.ref,null,b))throw Error('frame rejected');this.lastFrame=this.clock();}
  tick(){if(this.refresh)this.refresh();if(!this.gate.armed)return;if(!this.available()||!this.gate.poll())return this.release(this.gate.reason||'interlock lost');if(!this.shown&&this.clock()-this.armedAt>3000)return this.release('renderer ready timeout');if(this.ref&&this.clock()-this.lastFrame>=500)this.send();}
  release(reason){const was=this.gate.armed||this.cr;this.gate.disarm(reason);const c=this.cr;const r=this.ref;this.cr=null;this.ref=0;this.shown=false;if(c){try{if(r)c.drop(r);}catch(e){}try{c.close();}catch(e){}}if(this.ctx.settings.get('arm')===true){this.settingReset=true;try{this.ctx.settings.set('arm',false);}finally{this.settingReset=false;}}if(was)this.log('released: '+reason);}
  stop(){this.closed=true;clearInterval(this.timer);this.release('app exit');Object.keys(this.subs).forEach(k=>{let s=this.subs[k];if(s&&s.shutdown)try{s.shutdown();}catch(e){}});}

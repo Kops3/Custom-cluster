@@ -5,7 +5,7 @@ import argparse, hashlib, json, os, shutil, subprocess, tarfile, tempfile, gzip
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = "gengar_cluster"
-VERSION = "1.0.6"
+VERSION = "1.0.7"
 KIT = "bfecc14c23053159a461fe39f8977fa9686d66bf"
 RENDER = "53923db9848ac16345c410f91a8cb46e08c05d36"
 CLIENT = "a9bdee7247c44518b7c0f6899e4e0f14624488be"
@@ -70,6 +70,7 @@ def main():
         # These are existing source tests (mock renderer), not a real vehicle.
         run(node, ROOT / "tests/test.js", cwd=ROOT)
         run(node, ROOT / "tests/refresh_test.js", cwd=ROOT)
+        run(node, ROOT / "tests/composition_test.js", cwd=ROOT)
         run("python3", build, APP, cwd=kit)
         stage = kit / "dist" / APP
         source = stage / "source"
@@ -121,6 +122,7 @@ def main():
             "No physical cluster tested. Do not install. Separate qualified review required for target compatibility, "
             "safe display geometry, OEM warning visibility, and rollback are confirmed. Parked only.\n"
             "App kit: " + KIT + "\nRenderer: " + RENDER + "\n")
+        run(node, ROOT / "tools/composition_preview.js", out, cwd=ROOT)
         print("Candidate:", out / name, "SHA-256:", digest)
 
 if __name__ == "__main__":

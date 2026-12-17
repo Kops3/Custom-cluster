@@ -1,7 +1,7 @@
-name: Gengar native integration bench
+name: Gengar transparent composition bench
 on:
   push:
-    branches: ['native-integration/1.0.6']
+    branches: ['native-composition/1.0.7']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,7 +21,7 @@ jobs:
       - name: Upload bench-only build (physical renderer locked)
         uses: actions/upload-artifact@v4
         with:
-          name: gengar-native-1.0.6-bench-only
+          name: gengar-native-1.0.7-bench-only
           path: native-build-output/
           if-no-files-found: error
           retention-days: 30
