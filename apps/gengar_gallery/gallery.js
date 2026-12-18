@@ -13,12 +13,17 @@ class Gallery {
    if(b.length<32||b.length>1024*1024||b.readUInt32BE(0)!==0x89504e47||b.readUInt32BE(16)!==960||b.readUInt32BE(20)!==312)throw Error('invalid theme '+m);
    this.images[m]=b;
   }
-  this.log.info('Gengar gallery 1.0.12: primary MAIN canvas, four validated 960x312 PNGs');
+  this.log.info('Gengar gallery 1.0.13: primary MAIN canvas, four validated 960x312 PNGs');
+ }
+ status(code){
+  const label='1.0.13 | '+this.mode.toUpperCase()+' | '+code;
+  this.log.info(label);
+  for(const key of ['INTRO','MAIN_TITLE'])Promise.resolve().then(()=>this.ui.text(key,label)).catch(e=>this.log.warn('status '+e.message));
  }
  async openMenu(){
   if(!this.ui.isVisible('MAIN')||this.menuRequested||this.navigating)return;
   this.menuRequested=true;this.navigating=true;
-  try{await this.ui.open('THEMES');}
+  try{await this.ui.open('THEMES');this.menuRequested=this.ui.isVisible('THEMES');}
   catch(e){this.menuRequested=false;this.log.warn('theme menu open: '+e.message);}
   finally{this.navigating=false;}
  }
@@ -53,7 +58,11 @@ class Gallery {
     if(this.ui.isVisible('THEMES')||(!explicit&&(!this.ui.isVisible('MAIN')||this.menuRequested)))continue;
     const m=this.mode;
     this.log.info('gallery MAIN_GFX '+m+' PNG '+this.images[m].length+' bytes');
-    await this.ui.image('MAIN_GFX',this.images[m]);
+    const timer=setTimeout(()=>this.status('WAIT '+(this.ui.galleryStage||'IMAGE')),3000);
+    try{
+     await this.ui.image('MAIN_GFX',this.images[m]);
+     this.status(this.ui.galleryStage||'REQUESTED');
+    }finally{clearTimeout(timer);}
     // The kit's image promise is not proof that physical pixels were displayed.
     // Set the native bar label explicitly; v1.0.9's initial bar labels were not visible on this unit.
     Promise.resolve().then(async()=>{
@@ -62,7 +71,7 @@ class Gallery {
      await this.ui.text('BTN_THEMES','Themes');
     }).catch(e=>this.log.warn('theme button label: '+e.message));
    }
-  }catch(e){this.log.warn('gallery MAIN_GFX: '+e.message);}
+  }catch(e){this.status('ERROR');this.log.warn('gallery MAIN_GFX: '+e.message);}
   finally{this.busy=false;}
  }
 }

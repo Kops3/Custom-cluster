@@ -5,7 +5,7 @@ import hashlib,json,shutil,subprocess,tarfile,sys
 root=Path(__file__).resolve().parents[1]
 kit=Path(sys.argv[1]).resolve()
 app="gengar_gallery"
-version="1.0.12"
+version="1.0.13"
 assert subprocess.check_output(["git","rev-parse","HEAD"],cwd=kit,text=True).strip()=="bfecc14c23053159a461fe39f8977fa9686d66bf"
 assert subprocess.check_output(["node","--version"],text=True).strip()=="v8.16.2"
 src=kit/"apps"/app
@@ -40,6 +40,24 @@ assert not (js/"cluster_render_client.js").exists() and not (package/"node_modul
 assert (js/"data.pack").is_file()
 shutil.copy2(kit/"LICENSE",js/"BIMMER-LAB-LICENSE.txt")
 shutil.copy2(kit/"kit/LICENSE",js/"MGU-KIT-LICENSE.txt")
+
+# Instrument the gallery's own runtime copy only. Verify exact pinned anchors.
+runtime=js/"kit/mgu.js"
+before=runtime.read_text()
+head,body=before.split("    _image(name, img, cell) {")
+for old,new in [
+ ("if (!c) return;", "this.galleryStage='COMPONENT'; if (!c) throw Error('missing graphic');"),
+ ("const rb = this.rhmi.getResourceBundle();","this.galleryStage='BUNDLE'; const rb = this.rhmi.getResourceBundle();"),
+ ("fs.writeFileSync(file + '.tmp', png);","this.galleryStage='WRITE'; fs.writeFileSync(file + '.tmp', png);"),
+ ("await rb.createResourceHandles([file]);","this.galleryStage='CREATE'; await rb.createResourceHandles([file]);"),
+ ("const handle = rb.getResourceHandle(file);","this.galleryStage='HANDLE'; const handle = rb.getResourceHandle(file); if(handle==null) throw Error('missing handle');"),
+ ("await c.setValue(0, cell || 'Graphic', handle, 'Asset');","this.galleryStage='SET'; await c.setValue(0, cell || 'Graphic', handle, 'Asset'); this.galleryStage='SENT';"),
+ ("run(img).catch((e) => log.warn('image ' + name + ': ' + e))","run(img).catch((e) => {this.galleryStage='ERR '+this.galleryStage; log.warn('image ' + name + ': ' + e);})")]:
+    assert old in body,old
+    body=body.replace(old,new,1)
+runtime.write_text(head+"    _image(name, img, cell) {"+body)
+subprocess.run(["node","--check",str(runtime)],check=True)
+subprocess.run(["node",str(root/"tests/gallery_transport.js"),str(stage),str(kit/"kit/runtime/mgu.js")],check=True)
 subprocess.run(["node",str(root/"tests/gallery_test.js"),str(stage),str(kit/"kit/tools/hu-stub.js")],check=True)
 out=root/"gallery-output";out.mkdir(exist_ok=True)
 f=out/(app+"@"+version+".tgz")

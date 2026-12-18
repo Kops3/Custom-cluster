@@ -1,4 +1,6 @@
 'use strict';
+// Only this gallery process. PNG buffers use RHMI, with no recorded GPU frames.
+process.env.MGU_RENDERER='software';
 const mgu=require('./kit/mgu'),pack=require('./kit/pack'),path=require('path');
 const {Gallery}=require('./gallery');
 mgu.run({async start(ctx){
