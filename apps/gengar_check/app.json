@@ -1,0 +1,44 @@
+{
+  "id": "gengar_check",
+  "title": "Gengar | Cluster Check",
+  "description": "Stationary G20 fit check for the center map area. Stops outside Park. No road use.",
+  "version": "1.1.0",
+  "vendor": "custom",
+  "loggingId": "OGC1",
+  "autostart": false,
+  "signals": {
+    "de.bmw.infotainment.drivingexcitement.FES": {"statusFESVehicleDynamicSwitchHMI": "r"},
+    "de.bmw.infotainment.vehicle.Vehicle2": {"statusCarSpeed2": "rs"},
+    "de.bmw.infrastructure.VehicleInformation": {"DataPowerTrain2": "s", "statusGearboxDrive": "s"},
+    "de.bmw.infrastructure.VehicleCondition": {"VehicleCondition": "s"},
+    "de.bmw.infotainment.vehicle.CDS": {"statusEngineSpeed2": "rs"}
+  },
+  "screens": [
+    {
+      "name": "MAIN", "kind": "canvas", "title": "Gengar | Parked", "graphic": "MAIN_GFX",
+      "buttons": [["BTN_THEMES","Themes"],["BTN_CHECK","Cluster check"],["BTN_SIZE","Large view"]]
+    },
+    {
+      "name": "THEMES", "kind": "list", "title": "Select theme",
+      "items": [
+        ["text","INTRO","Choose a theme"],
+        ["button","AUTO","Follow drive mode"],
+        ["button","COMFORT","Comfort"],
+        ["button","ECO","Eco Pro"],
+        ["button","SPORT","Sport"],
+        ["button","PLUS","Sport Plus"]
+      ]
+    },
+    {
+      "name": "CHECK", "kind": "list", "title": "Cluster check | Park only",
+      "items": [
+        ["text","RESULT","Checking vehicle signals"],
+        ["button","STOP","Stop preview"],
+        ["button","PREVIEW","Preview in Park (15 s)"],
+        ["text","READY","Waiting for Park"],
+        ["text","MODE","Waiting for drive mode"],
+        ["text","SLOT","Checking renderer"]
+      ]
+    }
+  ]
+}

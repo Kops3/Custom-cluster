@@ -1,0 +1,46 @@
+name: Build and test parked ID7 cluster check
+on:
+  push:
+    branches: ['cluster-check/1.1.0']
+    paths: ['.github/workflows/cluster-check.yml','apps/gengar_check/**','tools/build_check.py','tools/check_art.js','tests/check*.js','docs/cluster-check-1.1.0.md']
+permissions:
+  contents: write
+jobs:
+  cluster-check:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '8.16.2'
+      - name: Checkout pinned kit and renderer client
+        run: |
+          set -eu
+          git init -q "$RUNNER_TEMP/mgu-kit"
+          git -C "$RUNNER_TEMP/mgu-kit" fetch --depth=1 https://github.com/bimmer-lab/apps.git bfecc14c23053159a461fe39f8977fa9686d66bf
+          git -C "$RUNNER_TEMP/mgu-kit" checkout --detach FETCH_HEAD
+          git init -q "$RUNNER_TEMP/renderer"
+          git -C "$RUNNER_TEMP/renderer" fetch --depth=1 https://github.com/robertnisipeanu/idrive-apps.git 53923db9848ac16345c410f91a8cb46e08c05d36
+          git -C "$RUNNER_TEMP/renderer" checkout --detach FETCH_HEAD
+          if ! command -v convert >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y imagemagick
+          fi
+      - name: Build and bench test the parked check
+        run: python3 tools/build_check.py "$RUNNER_TEMP/mgu-kit" "$RUNNER_TEMP/renderer"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gengar-check-1.1.0
+          path: check-output/
+          if-no-files-found: error
+      - name: Publish parked check after tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cd check-output
+          sha256sum -c SHA256SUMS.txt
+          gh release create gengar_check@1.1.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'Gengar Cluster Check 1.1.0 | Parked only' --notes-file ../docs/cluster-check-1.1.0.md gengar_check@1.1.0.tgz SHA256SUMS.txt
