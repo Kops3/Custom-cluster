@@ -5,7 +5,7 @@ import hashlib,json,shutil,subprocess,tarfile,sys
 root=Path(__file__).resolve().parents[1]
 kit=Path(sys.argv[1]).resolve()
 app="gengar_gallery"
-version="1.0.11"
+version="1.0.12"
 assert subprocess.check_output(["git","rev-parse","HEAD"],cwd=kit,text=True).strip()=="bfecc14c23053159a461fe39f8977fa9686d66bf"
 assert subprocess.check_output(["node","--version"],text=True).strip()=="v8.16.2"
 src=kit/"apps"/app
@@ -25,6 +25,9 @@ build.write_text(code)
 spec=json.loads((src/"app.json").read_text())
 assert not spec.get("autostart") and not spec.get("shared") and not spec.get("signals")
 assert not spec.get("startWidget")
+assert [s["name"] for s in spec["screens"]]==["MAIN","THEMES"]
+assert spec["screens"][0]["kind"]=="canvas" and spec["screens"][0]["graphic"]=="MAIN_GFX"
+assert spec["screens"][1]["kind"]=="list"
 for f in src.glob("*.js"):subprocess.run(["node","--check",str(f)],check=True)
 subprocess.run(["python3",str(build),app],cwd=kit,check=True)
 stage=kit/"dist"/app

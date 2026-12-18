@@ -1,11 +1,11 @@
 'use strict';
-// Stationary center-screen RHMI gallery only; no vehicle signals or cluster renderer.
+// Primary-canvas artwork: same MAIN/MAIN_GFX and PNG dimensions as working v1.0.9.
 const MODES=['comfort','eco','sport','plus'];
-const FIRST_DELAY=350, RETRY_DELAY=750;
 class Gallery {
  constructor(ui,db,log){
-  this.ui=ui;this.log=log;this.mode='comfort';this.images={};this.request=null;
-  this.artVisible=false;this.opening=false;
+  this.ui=ui;this.log=log;this.mode='comfort';this.images={};
+  this.busy=false;this.pending=false;this.forcePending=false;
+  this.menuRequested=false;this.navigating=false;
   for(const m of MODES){
    const rec=db.json(m+'.json');
    if(!rec||typeof rec.png!=='string')throw Error('missing theme '+m);
@@ -13,59 +13,57 @@ class Gallery {
    if(b.length<32||b.length>1024*1024||b.readUInt32BE(0)!==0x89504e47||b.readUInt32BE(16)!==960||b.readUInt32BE(20)!==312)throw Error('invalid theme '+m);
    this.images[m]=b;
   }
+  this.log.info('Gengar gallery 1.0.12: primary MAIN canvas, four validated 960x312 PNGs');
  }
- cancel(){
-  if(this.request&&this.request.timer)clearTimeout(this.request.timer);
-  this.request=null;
- }
- create(){
-  this.cancel();
-  this.request={mode:this.mode,timer:null,started:false,attempt:0};
-  return this.request;
+ async openMenu(){
+  if(!this.ui.isVisible('MAIN')||this.menuRequested||this.navigating)return;
+  this.menuRequested=true;this.navigating=true;
+  try{await this.ui.open('THEMES');}
+  catch(e){this.menuRequested=false;this.log.warn('theme menu open: '+e.message);}
+  finally{this.navigating=false;}
  }
  async select(m){
-  if(MODES.indexOf(m)===-1||!this.ui.isVisible('MAIN')||this.artVisible||this.opening)return;
-  this.mode=m;
-  const req=this.create();
-  this.opening=true;
+  // The native button click itself can arrive even on firmware omitting a state-visible event.
+  if(MODES.indexOf(m)===-1||(!this.menuRequested&&!this.ui.isVisible('THEMES'))||this.navigating)return;
+  this.mode=m;this.navigating=true;
   try{
-   await this.ui.open('ART');
-   // Some ID7 units fail to report a secondary state's visible event.
-   // Send artwork after navigation even when that callback never arrives.
-   this.start(req);
-  }catch(e){this.log.warn('gallery navigation: '+e.message);if(this.request===req)this.cancel();}
-  finally{this.opening=false;}
+   await this.ui.close('THEMES');this.menuRequested=false;
+   // Explicit refresh on the original canvas even if returning visibility is delayed.
+   await this.show(true);
+  }catch(e){this.log.warn('theme selection: '+e.message);}
+  finally{this.navigating=false;}
  }
  visibility(name,on){
-  if(name==='ART'){
-   this.artVisible=on;
-   if(!on){this.cancel();return;}
-   this.start(this.request||this.create());
-  }else if(name==='MAIN'&&on&&!this.opening&&!this.artVisible){
-   // Returning to the menu also cancels any pending retry.
-   this.cancel();
+  if(name==='THEMES'){
+   this.menuRequested=on;
+   if(!on&&!this.navigating&&this.ui.isVisible('MAIN'))this.show();
+  }else if(name==='MAIN'&&on){
+   if(!this.ui.isVisible('THEMES'))this.menuRequested=false;
+   if(!this.navigating)this.show();
   }
  }
- start(req){
-  if(this.request!==req||req.started)return;
-  req.started=true;
-  this.schedule(req,FIRST_DELAY);
- }
- schedule(req,delay){
-  if(this.request!==req)return;
-  req.timer=setTimeout(()=>{req.timer=null;this.push(req);},delay);
- }
- async push(req){
-  if(this.request!==req)return;
-  req.attempt++;
+ async show(force){
+  if(this.ui.isVisible('THEMES')||(!force&&(!this.ui.isVisible('MAIN')||this.menuRequested)))return;
+  this.pending=true;this.forcePending=this.forcePending||!!force;
+  if(this.busy)return;
+  this.busy=true;
   try{
-   this.log.info('gallery '+req.mode+' artwork attempt '+req.attempt+' (960x312)');
-   await this.ui.image('ART_GFX',this.images[req.mode]);
-  }catch(e){this.log.warn('gallery image: '+e.message);}
-  // The kit's image promise can resolve before decoding finishes or even
-  // after a logged transport error. Resubmit once, after the page settles.
-  // Cancel on navigation; never run a recurring timer.
-  if(this.request===req&&req.attempt===1&&this.artVisible)this.schedule(req,RETRY_DELAY);
+   while(this.pending){
+    const explicit=this.forcePending;this.pending=false;this.forcePending=false;
+    if(this.ui.isVisible('THEMES')||(!explicit&&(!this.ui.isVisible('MAIN')||this.menuRequested)))continue;
+    const m=this.mode;
+    this.log.info('gallery MAIN_GFX '+m+' PNG '+this.images[m].length+' bytes');
+    await this.ui.image('MAIN_GFX',this.images[m]);
+    // The kit's image promise is not proof that physical pixels were displayed.
+    // Set the native bar label explicitly; v1.0.9's initial bar labels were not visible on this unit.
+    Promise.resolve().then(async()=>{
+     await this.ui.visible('BTN_THEMES',true);
+     await this.ui.enabled('BTN_THEMES',true);
+     await this.ui.text('BTN_THEMES','Themes');
+    }).catch(e=>this.log.warn('theme button label: '+e.message));
+   }
+  }catch(e){this.log.warn('gallery MAIN_GFX: '+e.message);}
+  finally{this.busy=false;}
  }
 }
-module.exports={Gallery, FIRST_DELAY, RETRY_DELAY};
+module.exports={Gallery};
