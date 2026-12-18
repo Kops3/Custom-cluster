@@ -21,9 +21,9 @@ class Gallery {
   for(const key of ['INTRO','MAIN_TITLE'])Promise.resolve().then(()=>this.ui.text(key,label)).catch(e=>this.log.warn('status '+e.message));
  }
  async openMenu(){
-  if(!this.ui.isVisible('MAIN')||this.menuRequested||this.navigating)return;
+  if(!this.ui.isVisible('MAIN')||this.ui.isVisible('THEMES')||this.navigating)return;
   this.menuRequested=true;this.navigating=true;
-  try{await this.ui.open('THEMES');this.menuRequested=this.ui.isVisible('THEMES');}
+  try{await this.ui.open('THEMES');}
   catch(e){this.menuRequested=false;this.log.warn('theme menu open: '+e.message);}
   finally{this.navigating=false;}
  }
