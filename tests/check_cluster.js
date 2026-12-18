@@ -3,7 +3,9 @@
 const assert=require('assert'),path=require('path'),fs=require('fs'),os=require('os'),net=require('net');
 const EventEmitter=require('events');
 const js=path.resolve(process.argv[2],'source/javascript');
-const {Cluster,badge,inspect}=require(path.join(js,'cluster'));
+const {Cluster,badge}=require(path.join(js,'cluster'));
+const {analyze,targetList}=require(path.join(js,'report'));
+const inspect=(report,shown)=>analyze(report,shown,targetList(hello.targets)).reason;
 const {Check}=require(path.join(js,'check'));
 const {DEFAULT_PATH}=require(path.join(js,'cluster_render_client'));
 const {SPECS}=require(path.join(js,'vehicle'));
@@ -29,6 +31,39 @@ function staticTests(){
  assert.throws(()=>badge(db,'unknown'));
  console.log('PASS geometry, idle/occupied slot, assisted view, alert, stale/foreign report, badge bounds');
 }
+function reportTests(){
+ const all=targetList(hello.targets),only=targetList('map:1088x480,hud:800x480');
+ const mapOnly=idle.replace(/^target panel:.*\n/m,'');
+ const alternate=idle.replace('1920x720','1600x600');
+ const held=idle.replace('720: idle','720: shown (us); rendered')+
+  'layer 14 image of test_overlay on panel, alert z 1: shown\n';
+ const plain=idle.replace('720: idle','720: idle; scene published');
+ assert.equal(analyze(plain,false,all).reason,'');
+ assert.equal(analyze(plain.replace(/\n/g,'\r\n').replace('0x203','0x0203').replace('scene ','scene  '),false,all).reason,'');
+ assert.equal(analyze(plain.replace('idle; scene published','idle (none)'),false,all).reason,'');
+ assert.equal(analyze(mapOnly,false,only).reason,'');
+ assert.equal(analyze(live.replace(/^target panel:.*\n/m,''),true,only).reason,'');
+ assert.equal(analyze(mapOnly,false,all).reason,'Panel row missing');
+ assert.equal(analyze(idle,false,only).reason,'Panel list mismatch');
+ assert.equal(analyze(alternate,false,all).reason,'Panel layout mismatch');
+ assert.equal(analyze(alternate,false,targetList('map:1088x480,panel:1600x600')).reason,'');
+ assert.equal(analyze(held,false,all).reason,'Panel in use');
+ assert.equal(analyze(held,false,all).detail,'Layer from test_overlay');
+ assert.equal(analyze(plain+'slot 0x203 status 0: 0x0 class 0 map 0\n',false,all).reason,'Panel slot locked');
+ assert.equal(analyze(plain+'slot 0x203 status 2: 0x111 class 0 map 2\n',false,all).reason,'Panel slot occupied');
+ assert.equal(analyze(plain+'slot 0x203 status 1: 0x0 class 0 map 0\n',false,all).reason,'');
+ for(const state of ['acquiring','unavailable','parked','lingering','shown','waiting','loaded','loading','idle (stock)','idle; scene kept fetched through the slot\'s lock','idle; rendered','surprise']){
+  assert(analyze(idle.replace('720: idle','720: '+state),false,all).reason,state);
+ }
+ for(const h of ['map:1088x480,panel:','map:1088x480,panel:0x720','map:1088x480,map:1088x480','panel:1920x720','map:800x480'])assert.equal(targetList(h),null);
+ for(const row of ['slot 0x100 status 1: 0x121 class 0 map 1','slot 0x100 status 1: 0x121 class 0 map 2','slot 0x100 status 1: 0x121 class 0 map 3','slot 0x100 status 1: 0x121 class 0 map 4','slot 0x100 status 0: 0x0 class 0 map 0']){
+  assert(analyze(mapOnly.replace(/^slot 0x100.*$/m,row),false,only).reason);
+ }
+ assert(analyze(mapOnly+'layer 9 image of warning on panel, alert z 1: shown\n',false,only).reason);
+ assert(analyze(mapOnly+'slot 0x111 status 2: 0x1000360 class 0 map 1\n',false,only).reason);
+ assert(analyze(mapOnly+'slot 0x203 status 2: 0x1000400 class 0 map 1\n',false,only).reason);
+ console.log('PASS ID7 target lists, panel-free configuration, idle annotations, layout mismatch, locks, warnings and owner details');
+}
 function stateTests(){
  let now=0,guard='',cr,opened=0,drops=0,closed=0,last='';
  class Fake extends EventEmitter{
@@ -46,6 +81,8 @@ function stateTests(){
  c.start(px);cr.backend='id8';cr.emit('ready');assert(!opened&&!c.session);
  c.start(px);cr.emit('ready');guard='Park lost';cr.emit('status',idle);assert(!opened&&!c.session);guard='';
  c.start(px);cr.emit('ready');cr.emit('status',idle.replace('map 0','map 1'));assert(!opened&&!c.session);
+ c.start(px);cr.emit('ready');cr.emit('target','panel','shown','us');cr.emit('target','panel','idle','none');
+ cr.emit('status',idle);assert(!opened&&!c.session);assert.equal(last,'Panel unavailable');
  for(const event of [['target','map','parked','stock'],['target','panel','shown','us'],['target','map','waiting','foreign'],['target','map','shown','us','',true,false],['target','map','unknown','us'],['host','map',{into:'hud'}],['layer',1,'suspended'],['layer',1,'waiting'],['layer',1,'error'],['refused'],['error'],['quarantine','guard'],['disconnected']]){
   ready();cr.emit.apply(cr,event);assert(!c.session,event[0]);cr.emit('ready');assert.equal(drops,opened);
  }
@@ -54,12 +91,15 @@ function stateTests(){
  ready();for(let i=0;i<25;i++){now+=100;c.tick();}assert(!c.session);assert.equal(last,'Renderer silent');
  ready();for(let i=0;i<150;i++){now+=100;c.tick();if(c.session&&c.session.request!=null)cr.emit('status',live);}
  assert(!c.session);assert.equal(last,'Preview ended');assert.equal(drops,opened);
- assert.equal(closed,opened+4);
+ assert.equal(closed,opened+5);
  console.log('PASS refusal, focus/slot competition, no replay, movement, dead socket, timer stall and 15 second limit');
 }
 async function wire(){
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'gengar-map-')),socket=path.join(temp,'test.sock');
  const ops=[],layers=[],frames=[],dropped=[],peers=new Set();
+ let occupied=true;
+ const available=idle.replace('720: idle','720: idle; scene published');
+ const busy=idle.replace('720: idle','720: shown (us)')+'layer 45 image of test_overlay on panel, alert z 9: shown\n';
  function send(s,v){
   const b=Buffer.from(JSON.stringify(v)),h=Buffer.alloc(5);h.writeUInt32LE(b.length+1,0);h[4]=0x4a;
   s.write(Buffer.concat([h,b]));
@@ -80,7 +120,7 @@ async function wire(){
     const m=JSON.parse(buf.slice(5).toString());ops.push(m.op);
     switch(m.op){
      case 'hello':assert.equal(m.app,'gengar_check');send(s,hello);send(s,{ev:'target',target:'map',state:'idle',holder:'none'});break;
-     case 'status':send(s,{ev:'status',text:ref?live:idle});break;
+     case 'status':send(s,{ev:'status',text:ref?live:(occupied?busy:available)});break;
      case 'layer':ref=m.ref;layers.push(m);break;
      case 'drop':assert.equal(m.ref,ref);dropped.push(ref);ref=null;break;
      default:throw Error('unexpected '+m.op);
@@ -101,7 +141,13 @@ async function wire(){
  const refresh=()=>Object.keys(feeds).forEach(k=>feeds[k](samples[k]));
  const timer=setInterval(refresh,120);
  try{
-  check.sync();await until(()=>texts.SLOT==='ID7 map available','probe '+JSON.stringify(texts));
+  check.sync();await until(()=>texts.RESULT==='Panel in use','busy panel');
+  assert.equal(texts.SLOT,'Layer from test_overlay');assert(!layers.length);
+  await until(()=>/Park confirmed/.test(texts.READY),'ready during conflict');
+  check.preview();await until(()=>!check.run.link.session,'occupied preview');
+  assert.equal(texts.RESULT,'Panel in use');assert(!layers.length);
+  occupied=false;check.leave();check.sync();
+  await until(()=>texts.SLOT==='ID7 map available','probe');
   assert.equal(layers.length,0);check.preview();assert.equal(layers.length,0);
   await until(()=>/Park confirmed/.test(texts.READY),'vehicle');
   check.preview();await until(()=>/Preview active/.test(texts.RESULT),'activation');
@@ -120,4 +166,4 @@ async function wire(){
   peers.forEach(s=>s.destroy());await new Promise(r=>server.close(r));fs.rmdirSync(temp);
  }
 }
-staticTests();stateTests();wire().then(()=>process.exit(0),e=>{console.error(e.stack);process.exit(1);});
+staticTests();reportTests();stateTests();wire().then(()=>process.exit(0),e=>{console.error(e.stack);process.exit(1);});

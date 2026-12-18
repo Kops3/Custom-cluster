@@ -17,9 +17,10 @@ class Check {
   if(this.run)return;
   const s=this.run={ui:{},since:null,result:'Checking renderer',slot:'Reading ID7 map status'};
   s.vehicle=new Vehicle(this.ctx.signals,clock,()=>this.refresh(s));
-  s.link=new Cluster(clock,()=>this.block(s),(msg,live)=>{
+  s.link=new Cluster(clock,()=>this.block(s),(msg,live,detail)=>{
    if(this.run!==s)return;
-   s.slot=msg;
+   s.slot=detail&&detail!==msg?detail:
+    msg==='ID7 map available'||live?msg:'Check v1.1.1 | Park only';
    if(s.preview){
     s.result=live?'Preview active | Stay in Park':msg;
     if(!live){s.preview=false;s.mode=null;}

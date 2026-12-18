@@ -5,7 +5,7 @@ import hashlib,json,shutil,subprocess,tarfile,sys
 root=Path(__file__).resolve().parents[1]
 kit=Path(sys.argv[1]).resolve()
 app="gengar_check"
-version="1.1.0"
+version="1.1.1"
 assert subprocess.check_output(["git","rev-parse","HEAD"],cwd=kit,text=True).strip()=="bfecc14c23053159a461fe39f8977fa9686d66bf"
 assert subprocess.check_output(["node","--version"],text=True).strip()=="v8.16.2"
 renderer=Path(sys.argv[2]).resolve()

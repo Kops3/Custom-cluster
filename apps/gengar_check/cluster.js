@@ -17,27 +17,7 @@ function badge(db,m){
  if(!count)throw Error('empty');
  return b;
 }
-function inspect(report,live){
- if(typeof report!=='string'||!report.length)return 'No slot report';
- const lines=report.split('\n');
- const one=prefix=>{
-  const rows=lines.filter(l=>l.indexOf(prefix)===0);
-  return rows.length===1?rows[0]:'';
- };
- const m=/^target map: slot 0x100 scene (0x[0-9a-f]+) 1088x480: (.+)$/.exec(one('target map:'));
- if(!m||m[1]==='0x0')return 'Unknown map geometry';
- if(!/^target panel: slot 0x203 scene 0x[0-9a-f]+ 1920x720: idle$/.test(one('target panel:')))return 'Panel busy or unknown';
- if(live?!/^shown \(us\)(; rendered(: .+)?)?$/.test(m[2]):m[2]!=='idle')return 'Map busy or unverified';
- const rows=one('slot 0x100 ');
- if(!/^slot 0x100 status [12]: 0x[0-9a-f]+ class \d+ map \d+(, 0x[0-9a-f]+ class \d+ map \d+)*$/.test(rows))return 'Map slot unconfirmed';
- const active=rows.split(': ')[1].split(', ').filter(l=>!/ map 0$/.test(l));
- if(live?(active.length!==1||active[0].split(' ')[0]!==m[1]):active.length!==0)return 'Map in use';
- if(lines.some(l=>/^slot 0x111 .* map [1-9]/.test(l)))return 'Assist view active';
- if(lines.some(l=>/^scene |^loss guard:/.test(l)))return 'Renderer occupied';
- const layers=lines.filter(l=>/^layer .* on (map|panel),/.test(l));
- if(live?(layers.length!==1||!/^layer \d+ image of gengar_check on map, ambient z 0, guide_hold 0: shown$/.test(layers[0])):layers.length!==0)return 'Another layer or alert';
- return '';
-}
+const {analyze,targetList,short}=require('./report');
 function client(){
  const {ClusterRender}=require('./cluster_render_client');
  return new ClusterRender('gengar_check');
@@ -46,13 +26,13 @@ class Cluster {
  constructor(clock,guard,update,factory){
   this.clock=clock;this.guard=guard;this.update=update;this.factory=factory||client;this.session=null;
  }
- stop(reason){
+ stop(reason,detail){
   const s=this.session;
   if(!s)return;
   this.session=null;
   try{if(s.ref)s.cr.drop(s.ref);}catch(e){}
   try{s.cr.close();}catch(e){}
-  this.update(reason||'Stopped',false);
+  this.update(reason||'Stopped',false,detail||'');
  }
  check(){
   const s=this.session;
@@ -92,15 +72,17 @@ class Cluster {
    }
   };
   listen('ready',()=>{
-   if(s.ready||cr.backend!=='id7'||String(cr.targets).split(',').indexOf('map:1088x480')<0)
+   s.targets=targetList(cr.targets);
+   if(s.ready||cr.backend!=='id7'||!s.targets)
     return this.stop('Requires ID7 map');
    s.ready=true;s.request=this.clock();cr.status();
   });
   listen('status',report=>{
    if(!s.ready||s.request==null)return this.stop('Unexpected report');
    s.request=null;s.report=this.clock();
-   const why=inspect(report,!!s.ref);
-   if(why)return this.stop(why);
+   const info=analyze(report,!!s.ref,s.targets);
+   if(info.reason)return this.stop(info.reason,info.detail);
+   if(s.veto)return this.stop(s.veto.reason,s.veto.detail);
    if(!preview)return this.stop('ID7 map available');
    if(s.ref)return;
    if(!this.check())return;
@@ -109,27 +91,38 @@ class Cluster {
   });
   listen('target',(name,state,holder,reason,guideDisabled,disabled)=>{
    if(name!=='map'&&name!=='panel')return;
-   if(guideDisabled||disabled||holder==='stock'||holder==='foreign')return this.stop('Display priority changed');
-   if(name==='panel'||!s.ref){
-    if(state!=='idle'||holder!=='none')this.stop('Display occupied');
+   const label=name==='map'?'Map':'Panel';
+   const detail=short([state,holder,reason].filter(Boolean).join(' '));
+   const blocked=guideDisabled||disabled||holder==='stock'||holder==='foreign';
+   if(!s.ref){
+    // A target can change while the status reply is in flight. A positive
+    // snapshot must not cancel an earlier conflicting event on this socket.
+    if(blocked||state!=='idle'||holder!=='none'||reason||(s.targets&&!s.targets[name])){
+     s.veto=s.veto||{reason:label+' unavailable',detail};
+    }
+    return;
+   }
+   if(blocked)return this.stop(label+' priority changed',detail);
+   if(name==='panel'){
+    if(!s.targets.panel||state!=='idle'||holder!=='none'||reason)this.stop('Panel changed',detail);
     return;
    }
    if(state==='shown'&&holder==='us'){s.shown=true;shown();return;}
    if(!s.shown&&state==='acquiring'&&(holder==='none'||holder==='us'))return;
-   this.stop('Map released');
+   this.stop('Map released',detail);
   });
-  listen('layer',(ref,state)=>{
+  listen('layer',(ref,state,reason)=>{
    if(!s.ref||s.ref!==ref)return this.stop('Layer mismatch');
    if(state==='shown'){s.layer=true;shown();return;}
    if(!s.layer&&(state==='waiting'||state==='stalled'))return;
-   this.stop('Layer released');
+   this.stop('Layer released',short([state,reason].filter(Boolean).join(' ')));
   });
   listen('host',(target,ev)=>{if(target==='map'&&ev.into)this.stop('Map hosted elsewhere');});
   listen('quarantine',reason=>{if(reason)this.stop('Renderer blocked');});
-  listen('refused',()=>this.stop('Renderer refused'));
+  listen('refused',(op,ref,why)=>this.stop('Renderer refused',short(why||op||'No reason given')));
   listen('disconnected',()=>this.stop('Renderer disconnected'));
   listen('error',()=>this.stop('Renderer error'));
   try{cr.connect();}catch(e){this.stop('Connection failed');}
  }
 }
-module.exports={Cluster,badge,inspect};
+module.exports={Cluster,badge};
