@@ -1,7 +1,7 @@
 name: Build and publish stationary center-screen gallery
 on:
   push:
-    branches: ['gallery-layout/1.0.10']
+    branches: ['gallery-artwork/1.0.11']
     paths: ['.github/workflows/gallery-release.yml','apps/gengar_gallery/**','tools/build_gallery.py','tools/gallery_art.js','tests/gallery_test.js']
 permissions:
   contents: write
@@ -25,7 +25,7 @@ jobs:
         run: python3 tools/build_gallery.py "$RUNNER_TEMP/mgu-kit"
       - uses: actions/upload-artifact@v4
         with:
-          name: gengar-gallery-1.0.10
+          name: gengar-gallery-1.0.11
           path: gallery-output/
           if-no-files-found: error
       - name: Publish separate private gallery after tests
@@ -35,4 +35,4 @@ jobs:
           set -eu
           cd gallery-output
           sha256sum -c SHA256SUMS.txt
-          gh release create gengar_gallery@1.0.10 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Gengar 1.0.10 — stationary center-screen theme gallery' --notes 'Separate manual RHMI gallery, not the instrument cluster. Four static 1600x520 theme cards with dedicated native selection menu and separate artwork screen. No custom telemetry subscriptions, cluster renderer client, background service or autostart. Use parked only; actual artwork layout and SDK provisioning still require hardware confirmation. The full instrument cluster is not released.' gengar_gallery@1.0.10.tgz SHA256SUMS.txt
+          gh release create gengar_gallery@1.0.11 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Gengar 1.0.11 — stationary center-screen theme gallery' --notes 'Separate manual RHMI gallery, not the instrument cluster. Restores the hardware-observed 960x312 PNG format, keeps the native selection menu, sends artwork explicitly after navigation, and retries once if the art screen is visible. Hardware retest required. No custom telemetry subscriptions, cluster renderer client, background service or autostart. Use parked only; actual artwork layout and SDK provisioning still require hardware confirmation. The full instrument cluster is not released.' gengar_gallery@1.0.11.tgz SHA256SUMS.txt

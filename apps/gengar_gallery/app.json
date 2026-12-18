@@ -2,7 +2,7 @@
   "id": "gengar_gallery",
   "title": "Gengar | Theme Gallery",
   "description": "Manual stationary center-screen artwork gallery. No cluster overlay, live telemetry, automatic animation or vehicle commands.",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "vendor": "custom",
   "loggingId": "OAG7",
   "autostart": false,
