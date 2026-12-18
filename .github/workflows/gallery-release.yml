@@ -1,7 +1,7 @@
 name: Build and publish stationary center-screen gallery
 on:
   push:
-    branches: ['gallery-diagnostic/1.0.13']
+    branches: ['gallery-swap/1.0.14']
     paths: ['.github/workflows/gallery-release.yml','apps/gengar_gallery/**','tools/build_gallery.py','tools/gallery_art.js','tests/gallery_test.js']
 permissions:
   contents: write
@@ -25,7 +25,7 @@ jobs:
         run: python3 tools/build_gallery.py "$RUNNER_TEMP/mgu-kit"
       - uses: actions/upload-artifact@v4
         with:
-          name: gengar-gallery-1.0.13
+          name: gengar-gallery-1.0.14
           path: gallery-output/
           if-no-files-found: error
       - name: Publish separate private gallery after tests
@@ -35,4 +35,4 @@ jobs:
           set -eu
           cd gallery-output
           sha256sum -c SHA256SUMS.txt
-          gh release create gengar_gallery@1.0.13 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Gengar 1.0.13 — stationary center-screen theme gallery' --notes 'Parked center display only. Gallery uses software RHMI, with stage codes in the title and Themes list. SENT means the graphic assignment returned, not proof of visible pixels. Hardware confirmation pending. No changes to cluster.' gengar_gallery@1.0.13.tgz SHA256SUMS.txt
+          gh release create gengar_gallery@1.0.14 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Gengar 1.0.14 — stationary center-screen theme gallery' --notes 'Comfort and Eco Pro exchange Gengar sprites while retaining their original accent colors. Sport and Sport Plus unchanged. Parked center-screen gallery only.' gengar_gallery@1.0.14.tgz SHA256SUMS.txt

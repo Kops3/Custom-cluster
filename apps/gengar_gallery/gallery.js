@@ -13,10 +13,10 @@ class Gallery {
    if(b.length<32||b.length>1024*1024||b.readUInt32BE(0)!==0x89504e47||b.readUInt32BE(16)!==960||b.readUInt32BE(20)!==312)throw Error('invalid theme '+m);
    this.images[m]=b;
   }
-  this.log.info('Gengar gallery 1.0.13: primary MAIN canvas, four validated 960x312 PNGs');
+  this.log.info('Gengar gallery 1.0.14: primary MAIN canvas, four validated 960x312 PNGs');
  }
  status(code){
-  const label='1.0.13 | '+this.mode.toUpperCase()+' | '+code;
+  const label='1.0.14 | '+this.mode.toUpperCase()+' | '+code;
   this.log.info(label);
   for(const key of ['INTRO','MAIN_TITLE'])Promise.resolve().then(()=>this.ui.text(key,label)).catch(e=>this.log.warn('status '+e.message));
  }

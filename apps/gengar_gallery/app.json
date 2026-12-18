@@ -2,7 +2,7 @@
   "id": "gengar_gallery",
   "title": "Gengar | Theme Gallery",
   "description": "Manual stationary center-screen artwork gallery. No cluster overlay, live telemetry, automatic animation or vehicle commands.",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "vendor": "custom",
   "loggingId": "OAG7",
   "autostart": false,
@@ -11,7 +11,7 @@
     {
       "name": "MAIN",
       "kind": "canvas",
-      "title": "Gengar | 1.0.13",
+      "title": "Gengar | 1.0.14",
       "graphic": "MAIN_GFX",
       "buttons": [
         [
@@ -28,7 +28,7 @@
         [
           "text",
           "INTRO",
-          "1.0.13 | Waiting for artwork"
+          "1.0.14 | Waiting for artwork"
         ],
         [
           "button",
