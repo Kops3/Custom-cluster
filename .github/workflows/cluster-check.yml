@@ -43,4 +43,20 @@ jobs:
           set -eu
           cd check-output
           sha256sum -c SHA256SUMS.txt
-          gh release create gengar_check@1.1.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'Gengar Cluster Check 1.1.0 | Parked only' --notes-file ../docs/cluster-check-1.1.0.md gengar_check@1.1.0.tgz SHA256SUMS.txt
+          # MGU Store excludes GitHub prereleases. Keep the parked-use notice
+          # in the title and notes. Never replace a package already published.
+          tag=gengar_check@1.1.0
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null; then
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > release.json
+            jq -e '.tag_name=="gengar_check@1.1.0" and .draft==false and .target_commitish=="15e3f6879c1e5f9cc78b2087a9120b8993d46dc4" and .name=="Gengar Cluster Check 1.1.0 | Parked only"' release.json
+            mkdir original
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir original --pattern "$tag.tgz" --pattern SHA256SUMS.txt
+            (cd original && echo "ab5c934716a243282dc4a162893f64b40b491fb37505aa0e9557269edd9c239c  $tag.tgz" | sha256sum -c - && sha256sum -c SHA256SUMS.txt)
+            if jq -e '.prerelease' release.json >/dev/null; then
+              id=$(jq -r '.id' release.json)
+              gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F prerelease=false -f make_latest=false --silent
+            fi
+          else
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title 'Gengar Cluster Check 1.1.0 | Parked only' --notes-file ../docs/cluster-check-1.1.0.md "$tag.tgz" SHA256SUMS.txt
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -e 'any(.[]; .tag_name=="gengar_check@1.1.0" and .draft==false and .prerelease==false and any(.assets[]; .name=="gengar_check@1.1.0.tgz" and .size>0 and (.url|type=="string")))'
