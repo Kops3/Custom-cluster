@@ -1,6 +1,9 @@
 'use strict';
 // ID7 renderer status. The app only draws to map. Check the service's own
 // target list rather than assuming every installation offers a 1920x720 panel.
+// cluster-render 0.9.4 documents this one BMW Map view scene in slot
+// 0x100. Other BMW scenes, other apps and other slots never qualify.
+const BMW_MAP='0x1000300',RENDER_MAP='0x10004f0';
 const HEX=/^0x0*([0-9a-f]+)$/i;
 function id(v){return String(v).replace(HEX,(_,digits)=>'0x'+digits.toLowerCase());}
 function short(s){return String(s).replace(/[^a-z0-9 .;:()_+,/-]/gi,'').slice(0,40);}
@@ -32,21 +35,21 @@ function slot(lines,key){
  if(rows.length>1)return {error:'Duplicate '+key+' rows'};
  const m=/^slot 0x[\da-f]+ status ([012]): (.+)$/i.exec(rows[0]);
  if(!m)return {error:short(rows[0])};
- const active=[];
+ const active=[],hidden=[],foreground=[];
  for(const token of m[2].split(/,\s*/)){
   const item=/^(0x[\da-f]+) class \d+ map ([0123])$/i.exec(token);
   if(!item)return {error:short(token)};
   // The service defines 0 as unmapped, 1 and 2 as foreground and
   // background, and 3 as invisible. Only a nonzero scene can hold a slot.
   const scene=id(item[1]);
-  // Keep a reserved invisible map or assist scene from being displaced.
-  if(item[2]==='3'&&key!=='0x203')return {error:'Reserved scene on '+key};
+  if(item[2]==='3')hidden.push(scene);
+  if(item[2]==='1')foreground.push(scene);
   if(item[2]==='1'||item[2]==='2'){
    if(scene==='0x0')return {error:'Missing owner on '+key};
    active.push(scene);
   }
  }
- return {status:Number(m[1]),active};
+ return {status:Number(m[1]),active,hidden,foreground};
 }
 function owner(lines,name){
  const row=lines.find(l=>l.indexOf('layer ')===0&&l.includes(' on '+name+','));
@@ -56,7 +59,7 @@ function owner(lines,name){
 function idle(state){
  return /^idle(?: \(none\))?(?:; scene published)?$/.test(state);
 }
-function analyze(report,live,offered){
+function analyze(report,live,offered,hadBMW){
  const fail=(reason,detail)=>({reason,detail:short(detail||reason)});
  if(!offered||offered.map!=='1088x480')return fail('Requires ID7 map');
  if(typeof report!=='string'||!report.trim())return fail('No slot report');
@@ -92,14 +95,39 @@ function analyze(report,live,offered){
  const map=slot(lines,m.slot);
  if(!map||map.error)return fail('Map slot unconfirmed',map?map.error:'No 0x100 slot row');
  if(map.status===0)return fail('Map slot locked','0x100 disabled');
- if(live?(map.active.length!==1||map.active[0]!==m.scene):(map.active.length!==0||map.status===2))
-  return fail(live?'Map owner changed':'Map in use','0x100 '+(map.active.join(', ')||'not free'));
+ const stock=!live&&m.scene===RENDER_MAP&&map.active.length===1&&
+  map.foreground[0]===BMW_MAP&&!map.hidden.length;
+ // A re-mapped BMW scene can be parked invisibly behind this preview.
+ // Seeing it in front, or any other parked scene, must end our session.
+ if(map.hidden.length&&!(live&&hadBMW===true&&m.scene===RENDER_MAP&&
+    map.hidden.length===1&&map.hidden[0]===BMW_MAP))
+  return fail('Map reserved','0x100 '+map.hidden.join(', '));
+ if(live){
+  if(map.active.length!==1||map.active[0]!==m.scene||map.foreground[0]!==m.scene||
+     (hadBMW&&m.scene!==RENDER_MAP))return fail('Map owner changed','0x100 '+(map.active.join(', ')||'unknown'));
+ }else if(!stock&&(map.active.length||map.status===2)){
+  if(map.active.length===1&&map.active[0]===BMW_MAP){
+   if(!map.foreground.length)return fail('BMW map in background','Wait for normal map view');
+   return fail('Unexpected renderer map',m.scene);
+  }
+  return fail('Map in use','0x100 '+(map.active.join(', ')||'not free'));
+ }
  const assist=slot(lines,'0x111');
- if(assist&&(assist.error||assist.active.length||assist.status===2))return fail('Check assist view',assist.error||'Assist view active');
+ if(assist&&(assist.error||assist.active.length||assist.hidden.length||assist.status===2))
+  return fail('Check assist view',assist.error||'Assist view active');
+ // Reject reported turn guidance and the seat-belt panel. A parked
+ // (map 3) seat-belt scene can be present even when no warning is shown.
+ for(const l of lines){
+  if(!/^slot /i.test(l))continue;
+  if(/\b0x0*1000314 class \d+ map [12]\b/i.test(l))return fail('BMW warning active','Preview blocked');
+  if(/\b0x0*100(?:0301|031[0-3]|020[01]|021[01]) class \d+ map [12]\b/i.test(l))
+   return fail('Guidance active','Wait until guidance ends');
+ }
  if(lines.some(l=>/^scene |^loss guard:/.test(l)))return fail('Renderer occupied','Scene or loss guard active');
  const layers=lines.filter(l=>/^layer .* on (map|panel),/.test(l));
  if(live?(layers.length!==1||!/^layer \d+ image of gengar_check on map, ambient z 0, guide_hold 0: shown$/.test(layers[0])):layers.length!==0)
   return fail('Another layer or alert',owner(lines,'map')||'Check active display apps');
- return {reason:'',detail:p?'Panel idle | Map '+(live?'shown':'free'):'Map only | '+(live?'shown':'free')};
+ if(stock)return {reason:'',stock:true,detail:'BMW map | 0x1000300'};
+ return {reason:'',stock:false,detail:p?'Panel idle | Map '+(live?'shown':'free'):'Map only | '+(live?'shown':'free')};
 }
 module.exports={analyze,targetList,short};

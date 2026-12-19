@@ -32,7 +32,7 @@ class Cluster {
   this.session=null;
   try{if(s.ref)s.cr.drop(s.ref);}catch(e){}
   try{s.cr.close();}catch(e){}
-  this.update(reason||'Stopped',false,detail||'');
+  this.update(reason||'Stopped',false,detail||'',!!(s.stock&&s.ref));
  }
  check(){
   const s=this.session;
@@ -42,6 +42,7 @@ class Cluster {
   if(why)this.stop(why);
   else if(now<s.start||now-s.last>550)this.stop('Check interrupted');
   else if(now-s.start>=15000)this.stop('Preview ended');
+  else if(!s.shown&&s.parkedAt!=null&&now-s.parkedAt>=1100)this.stop('BMW map still active','No handoff confirmed');
   else if(!s.live&&now-s.start>=4000)this.stop(s.ref?'Display not confirmed':'Renderer timed out');
   else if(s.request!=null&&now-s.request>1500)this.stop('Renderer silent');
   return this.session===s;
@@ -50,12 +51,13 @@ class Cluster {
   if(!this.check())return;
   const s=this.session;
   s.last=this.clock();
-  if(s.live&&s.request==null&&s.last-s.report>=700){
+  const confirm=s.confirming&&s.last-s.report>=100;
+  if(s.request==null&&(confirm||(s.live&&s.last-s.report>=(s.stock?400:700)))){
    s.request=s.last;
    try{s.cr.status();}catch(e){this.stop('Status failed');}
   }
  }
- start(pixels){
+ start(pixels,allowBMW){
   if(this.session)return;
   const start=this.clock(),preview=!!pixels;
   if(preview&&this.guard()){this.update('Park check failed',false);return;}
@@ -80,13 +82,23 @@ class Cluster {
   listen('status',report=>{
    if(!s.ready||s.request==null)return this.stop('Unexpected report');
    s.request=null;s.report=this.clock();
-   const info=analyze(report,!!s.ref,s.targets);
+   const info=analyze(report,!!s.ref,s.targets,s.stock);
    if(info.reason)return this.stop(info.reason,info.detail);
    if(s.veto)return this.stop(s.veto.reason,s.veto.detail);
-   if(!preview)return this.stop('ID7 map available');
    if(s.ref)return;
+   if(info.stock&&(!preview||allowBMW!==true))
+    return this.stop('BMW map detected','Preview replaces map for 15 s');
+   if(!preview)return this.stop('ID7 map available');
+   // A button press is necessary. A read-only probe, a new owner or
+   // a changing slot can never promote a free-slot request to a handoff.
+   if(s.confirming&&!info.stock)return this.stop('Map changed','Check the display and retry');
+   if(info.stock&&!s.confirming){s.confirming=true;return;}
+   s.confirming=false;
    if(!this.check())return;
-   s.ref=cr.image(LAYER);
+   s.stock=info.stock===true;
+   // Only the standard ID7 map may be paused. Leave the turn box,
+   // warning locks and assisted-view yield behavior under BMW control.
+   s.ref=cr.image(s.stock?Object.assign({},LAYER,{contend:true}):LAYER);
    if(!s.ref||!cr.pixels(s.ref,null,pixels))this.stop('Image rejected');
   });
   listen('target',(name,state,holder,reason,guideDisabled,disabled)=>{
@@ -100,6 +112,13 @@ class Cluster {
     if(blocked||state!=='idle'||holder!=='none'||reason||(s.targets&&!s.targets[name])){
      s.veto=s.veto||{reason:label+' unavailable',detail};
     }
+    return;
+   }
+   // The renderer can first park our new scene behind BMW's map.
+   // Never let a loss after 'shown' start a second handoff.
+   if(name==='map'&&s.stock&&!s.shown&&state==='parked'&&holder==='stock'&&
+      reason==='parked behind stock'&&!guideDisabled&&!disabled){
+    if(s.parkedAt==null)s.parkedAt=this.clock();
     return;
    }
    if(blocked)return this.stop(label+' priority changed',detail);

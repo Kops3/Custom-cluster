@@ -17,13 +17,29 @@ class Check {
   if(this.run)return;
   const s=this.run={ui:{},since:null,result:'Checking renderer',slot:'Reading ID7 map status'};
   s.vehicle=new Vehicle(this.ctx.signals,clock,()=>this.refresh(s));
-  s.link=new Cluster(clock,()=>this.block(s),(msg,live,detail)=>{
+  s.link=new Cluster(clock,()=>this.block(s),(msg,live,detail,hadBMW)=>{
    if(this.run!==s)return;
    s.slot=detail&&detail!==msg?detail:
-    msg==='ID7 map available'||live?msg:'Check v1.1.1 | Park only';
-   if(s.preview){
+    msg==='ID7 map available'||live?msg:'Check v1.1.2 | Park only';
+   if(!live)s.allowBMW=msg==='BMW map detected';
+   if(s.returnProbe){
+    s.returnProbe=false;
+    s.result=s.allowBMW?'BMW map reported back':'Check BMW map display';
+    s.slot=s.allowBMW?'Confirm map on cluster':msg;
+   }else if(s.preview){
     s.result=live?'Preview active | Stay in Park':msg;
-    if(!live){s.preview=false;s.mode=null;}
+    if(!live){
+     s.preview=false;s.mode=null;
+     if(hadBMW&&(msg==='Stopped'||msg==='Preview ended')){
+      s.slot='Check BMW map returns';
+      s.returnTimer=setTimeout(()=>{
+       s.returnTimer=null;
+       if(this.run!==s||s.link.session||this.block(s))return;
+       // A single read-only check after drop. Never reissue the image.
+       s.returnProbe=true;s.link.start();
+      },750);
+     }
+    }
    }else s.result=msg==='ID7 map available'?'Renderer ready | Park only':msg;
    this.draw(s);
   });
@@ -32,7 +48,7 @@ class Check {
  }
  leave(){
   const s=this.run;if(!s)return;
-  this.run=null;clearInterval(s.timer);
+  this.run=null;clearInterval(s.timer);clearTimeout(s.returnTimer);
   s.link.stop('Check closed');s.vehicle.stop();
  }
  block(s){
@@ -60,7 +76,7 @@ class Check {
  }
  preview(){
   const s=this.run;
-  if(!s||!this.visible()||s.link.session)return;
+  if(!s||!this.visible()||s.link.session||s.returnTimer)return;
   const reason=this.block(s);
   if(reason){s.result=reason;this.draw(s);return;}
   s.mode=s.vehicle.value('mode');
@@ -69,11 +85,13 @@ class Check {
   try{pixels=badge(this.db,theme);}catch(e){s.result='Artwork invalid';this.draw(s);return;}
   s.preview=true;s.result='Stay in Park | Checking slot';s.slot='Requesting '+NAMES[theme];
   this.draw(s);
-  s.link.start(pixels);
+  const allowBMW=s.allowBMW===true;s.allowBMW=false;
+  s.link.start(pixels,allowBMW);
  }
  stop(){
   const s=this.run;
   if(!s)return;
+  clearTimeout(s.returnTimer);s.returnTimer=null;s.returnProbe=false;
   if(s.link.session)s.link.stop('Stopped');
   else {s.result='Stopped';this.draw(s);}
  }

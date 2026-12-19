@@ -2,7 +2,7 @@
   "id": "gengar_check",
   "title": "Gengar | Cluster Check",
   "description": "Stationary G20 fit check for the center map area. Stops outside Park. No road use.",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "vendor": "custom",
   "loggingId": "OGC1",
   "autostart": false,
@@ -30,11 +30,11 @@
       ]
     },
     {
-      "name": "CHECK", "kind": "list", "title": "Cluster check 1.1.1 | Park only",
+      "name": "CHECK", "kind": "list", "title": "Cluster check 1.1.2 | Park only",
       "items": [
         ["text","RESULT","Checking vehicle signals"],
         ["button","STOP","Stop preview"],
-        ["button","PREVIEW","Preview in Park (15 s)"],
+        ["button","PREVIEW","Preview replaces map (15 s)"],
         ["text","READY","Waiting for Park"],
         ["text","MODE","Waiting for drive mode"],
         ["text","SLOT","Checking renderer"]

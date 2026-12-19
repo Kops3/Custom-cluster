@@ -1,8 +1,8 @@
 name: Build and test parked ID7 cluster check
 on:
   push:
-    branches: ['cluster-check/1.1.1']
-    paths: ['.github/workflows/cluster-check.yml','apps/gengar_check/**','tools/build_check.py','tools/check_art.js','tests/check*.js','docs/cluster-check-1.1.1.md']
+    branches: ['cluster-check/1.1.2']
+    paths: ['.github/workflows/cluster-check.yml','apps/gengar_check/**','tools/build_check.py','tools/check_art.js','tests/check*.js','tests/check_map.cpp','docs/cluster-check-1.1.2.md']
 permissions:
   contents: write
 jobs:
@@ -33,7 +33,7 @@ jobs:
         run: python3 tools/build_check.py "$RUNNER_TEMP/mgu-kit" "$RUNNER_TEMP/renderer"
       - uses: actions/upload-artifact@v4
         with:
-          name: gengar-check-1.1.1
+          name: gengar-check-1.1.2
           path: check-output/
           if-no-files-found: error
       - name: Publish parked check after tests
@@ -45,11 +45,11 @@ jobs:
           sha256sum -c SHA256SUMS.txt
           # MGU Store excludes GitHub prereleases. Keep the parked-use notice
           # in the title and notes. Never replace a package already published.
-          tag=gengar_check@1.1.1
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title 'Gengar Cluster Check 1.1.1 | Parked only' --notes-file ../docs/cluster-check-1.1.1.md "$tag.tgz" SHA256SUMS.txt
+          tag=gengar_check@1.1.2
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title 'Gengar Cluster Check 1.1.2 | Parked only' --notes-file ../docs/cluster-check-1.1.2.md "$tag.tgz" SHA256SUMS.txt
           digest="sha256:$(sha256sum "$tag.tgz" | cut -d' ' -f1)"
           for attempt in 1 2 3 4 5; do
-            if gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -e --arg digest "$digest" 'any(.[]; .tag_name=="gengar_check@1.1.1" and .draft==false and .prerelease==false and any(.assets[]; .name=="gengar_check@1.1.1.tgz" and .size>0 and .digest==$digest and (.url|type=="string")))'; then
+            if gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -e --arg digest "$digest" 'any(.[]; .tag_name=="gengar_check@1.1.2" and .draft==false and .prerelease==false and any(.assets[]; .name=="gengar_check@1.1.2.tgz" and .size>0 and .digest==$digest and (.url|type=="string")))'; then
               echo "PASS MGU Store release visibility and package digest"
               exit 0
             fi

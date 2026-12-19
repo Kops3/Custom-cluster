@@ -5,7 +5,7 @@ import hashlib,json,shutil,subprocess,tarfile,sys
 root=Path(__file__).resolve().parents[1]
 kit=Path(sys.argv[1]).resolve()
 app="gengar_check"
-version="1.1.1"
+version="1.1.2"
 assert subprocess.check_output(["git","rev-parse","HEAD"],cwd=kit,text=True).strip()=="bfecc14c23053159a461fe39f8977fa9686d66bf"
 assert subprocess.check_output(["node","--version"],text=True).strip()=="v8.16.2"
 renderer=Path(sys.argv[2]).resolve()
@@ -83,6 +83,16 @@ subprocess.run(["node",str(root/"tests/check_transport.js"),str(stage),str(kit/"
 subprocess.run(["node",str(root/"tests/check_gallery.js"),str(stage),str(kit/"kit/tools/hu-stub.js")],check=True)
 for test in ["check_signals.js","check_cluster.js"]:
     subprocess.run(["node",str(root/"tests"/test),str(stage)],check=True,timeout=45)
+# Link no vehicle services. Generate map status inputs from the renderer's
+# C++ test port on the runner, outside the installable package.
+trace_bin=kit/"slot-trace"
+trace_text=kit/"slot-trace.txt"
+subprocess.run(["g++","-std=c++17","-O1","-pthread","-I",str(native),
+                *[str(native/"src"/(n+".cpp")) for n in ("slots","log","governor")],
+                str(root/"tests/check_map.cpp"),"-o",str(trace_bin)],check=True,timeout=100)
+with trace_text.open("wb") as out_trace:
+    subprocess.run([str(trace_bin)],stdout=out_trace,check=True,timeout=10)
+subprocess.run(["node",str(root/"tests/check_handoff.js"),str(stage),str(trace_text)],check=True,timeout=30)
 out=root/"check-output";out.mkdir(exist_ok=False)
 f=out/(app+"@"+version+".tgz")
 with tarfile.open(f,"w:gz") as t:t.add(package,arcname="package")

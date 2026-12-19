@@ -97,7 +97,9 @@ function stateTests(){
 async function wire(){
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'gengar-map-')),socket=path.join(temp,'test.sock');
  const ops=[],layers=[],frames=[],dropped=[],peers=new Set();
- let occupied=true;
+ let occupied=true,bmw=false;
+ const stock=idle.replace('status 1: 0x0 class 0 map 0','status 2: 0x1000300 class 0 map 1');
+ const swapped=live.replace('status 1: 0x10004f0','status 2: 0x1000300 class 0 map 3, 0x10004f0');
  const available=idle.replace('720: idle','720: idle; scene published');
  const busy=idle.replace('720: idle','720: shown (us)')+'layer 45 image of test_overlay on panel, alert z 9: shown\n';
  function send(s,v){
@@ -114,13 +116,17 @@ async function wire(){
     if(buf[4]===0x46){
      assert.equal(buf.readUInt32LE(5),ref);assert.equal(buf.readUInt16LE(17),0);
      frames.push(buf.slice(19));assert(frames[frames.length-1].equals(px));
+     if(bmw){
+      send(s,{ev:'target',target:'map',state:'acquiring',holder:'none',reason:''});
+      send(s,{ev:'target',target:'map',state:'parked',holder:'stock',reason:'parked behind stock'});
+     }
      send(s,{ev:'target',target:'map',state:'shown',holder:'us'});send(s,{ev:'layer',state:'shown',ref});continue;
     }
     assert.equal(buf[4],0x4a);
     const m=JSON.parse(buf.slice(5).toString());ops.push(m.op);
     switch(m.op){
      case 'hello':assert.equal(m.app,'gengar_check');send(s,hello);send(s,{ev:'target',target:'map',state:'idle',holder:'none'});break;
-     case 'status':send(s,{ev:'status',text:ref?live:(occupied?busy:available)});break;
+     case 'status':send(s,{ev:'status',text:bmw?(ref?swapped:stock):ref?live:(occupied?busy:available)});break;
      case 'layer':ref=m.ref;layers.push(m);break;
      case 'drop':assert.equal(m.ref,ref);dropped.push(ref);ref=null;break;
      default:throw Error('unexpected '+m.op);
@@ -161,6 +167,20 @@ async function wire(){
   focused=true;check.sync();await until(()=>check.run&&!check.run.link.session,'fresh probe');assert.equal(frames.length,3);
   visible=false;check.sync();assert(!check.run);assert.equal(ops.filter(s=>s==='layer').length,3);
   console.log('PASS real client socket, probe only, auto Eco badge bytes, explicit Stop, gear exit, focus loss, no rearm');
+  bmw=true;visible=true;check.sync();
+  await until(()=>texts.RESULT==='BMW map detected'&&/Park confirmed/.test(texts.READY),'stock probe');
+  assert.equal(layers.length,3);assert.equal(frames.length,3);
+  const base=ops.length;
+  check.preview();await until(()=>/Preview active/.test(texts.RESULT),'BMW handoff');
+  assert.deepEqual(ops.slice(base,base+4),['hello','status','status','layer']);
+  assert.equal(layers.length,4);assert.equal(layers[3].contend,1);
+  assert.equal(layers[3].guide_hold,0);assert.equal(layers[3].yield,1);assert.equal(layers[3].exclusive,0);
+  await wait(990);assert(check.run.link.session.live);
+  check.stop();await until(()=>dropped.length===4,'BMW release');
+  await until(()=>texts.RESULT==='BMW map reported back'&&peers.size===0,'BMW readback');
+  assert.deepEqual(ops.slice(-3),['drop','hello','status']);assert.equal(frames.length,4);
+  visible=false;check.sync();
+  console.log('PASS BMW map detection, explicit tap, wire flags, parked-to-shown, Stop, read-only return check');
  }finally{
   clearInterval(timer);check.leave();net.connect=connect;
   peers.forEach(s=>s.destroy());await new Promise(r=>server.close(r));fs.rmdirSync(temp);
